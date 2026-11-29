@@ -182,13 +182,16 @@ describe('database key hardening', () => {
     expect(await storage.getSigningSecret()).toBe('new-environment-signing-secret')
   })
 
-  it('regression: an unrelated policy miss does not retry retained rows or take a writer lock', async () => {
+  it('regression: a cold unrelated policy miss does not retry retained rows or take a writer lock', async () => {
     const secrets = path.join(home, 'secrets')
     fs.mkdirSync(secrets, { recursive: true })
     fs.writeFileSync(path.join(secrets, 'api-key-secret'), 'wrong-secret', { mode: 0o600 })
     seedV1Database(home, { signingSecret: 'unavailable-legacy-secret' }).close()
     storage = await import('./storage.js')
     expect(storage.loadKeyMetadata()).toEqual([])
+    storage.closeKeyStore()
+    vi.resetModules()
+    storage = await import('./storage.js')
 
     const execSpy = vi.spyOn(DatabaseSync.prototype, 'exec')
     execSpy.mockClear()

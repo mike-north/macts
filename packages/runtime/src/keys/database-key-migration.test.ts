@@ -119,7 +119,7 @@ describe('database encryption key migration', () => {
     expect(() => decrypt(readable.permissions, oldKey)).toThrow()
     expect(readable.encrypted).toBe(2)
     expect(unreadable).toEqual({ permissions: unreadablePermissions, encrypted: 1 })
-    expect(version.user_version).toBe(4)
+    expect(version.user_version).toBe(2)
     expect(log.warn).toHaveBeenCalledWith(
       { keyId: 'key_unreadable' },
       expect.stringMatching(/could not migrate/i)

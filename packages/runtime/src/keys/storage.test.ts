@@ -532,6 +532,37 @@ describe('storage integration', () => {
   })
 
   describe('legacy migration', () => {
+    it('regression: revocation imports a JSON-only key store before using the narrow status path', () => {
+      const mactsDir = path.join(tempDir, '.macts')
+      fs.mkdirSync(mactsDir, { recursive: true })
+      const databasePath = path.join(mactsDir, 'api-keys.db')
+      const legacyPath = path.join(mactsDir, 'api-keys.json')
+      fs.writeFileSync(
+        legacyPath,
+        JSON.stringify({
+          keys: [
+            {
+              id: 'key_json_emergency',
+              name: 'JSON emergency revoke',
+              permissions: ['calendar:events:list'],
+              originalPermissions: ['calendar:events:list'],
+              createdAt: '2024-01-15T10:00:00.000Z',
+              expiresAt: null,
+              revoked: false,
+              keyPrefix: 'macts_sk_json',
+            },
+          ],
+        })
+      )
+      expect(fs.existsSync(databasePath)).toBe(false)
+
+      expect(storage.getKeyRecordStatus('key_json_emergency')).toBe('active')
+      expect(storage.revokeKey('key_json_emergency')).toBe(true)
+      expect(storage.getKeyRecordStatus('key_json_emergency')).toBe('revoked')
+      expect(fs.existsSync(databasePath)).toBe(true)
+      expect(fs.existsSync(legacyPath)).toBe(false)
+    })
+
     it('should migrate keys from legacy JSON file', () => {
       // Create legacy JSON file
       const mactsDir = path.join(tempDir, '.macts')

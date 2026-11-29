@@ -92,7 +92,7 @@ let pendingSecretCreation: Promise<string> | null = null
 let keyMutationTail: Promise<void> = Promise.resolve()
 
 /** Current schema version (bump when adding migrations) */
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 2
 
 /** Persistent metadata key holding the adopted database-key identity. */
 const DATABASE_KEY_FINGERPRINT_NAME = 'database-key-fingerprint-v1'
@@ -212,11 +212,6 @@ function openDatabaseConnection(): SqliteDatabase {
     const upgraded = migrateSchema(database)
     if (!upgraded) {
       verifyExistingDatabaseEncryptionKey(database)
-      if (hasSigningDerivedRows(database)) {
-        runImmediateTransaction(database, () => {
-          migrateSigningDerivedRows(database)
-        })
-      }
     }
 
     migrateFromJson(database)
@@ -246,31 +241,45 @@ function migrateSchema(database: SqliteDatabase): boolean {
   const observed = database.prepare('PRAGMA user_version').get() as
     | { user_version: number }
     | undefined
-  if ((observed?.user_version ?? 0) >= SCHEMA_VERSION) return false
+  const observedVersion = observed?.user_version ?? 0
+  if (observedVersion === SCHEMA_VERSION) return false
+  if (observedVersion < 0 || observedVersion > SCHEMA_VERSION) {
+    throw new Error(
+      `The API key database uses unsupported schema version ${String(observedVersion)}; ` +
+        `this macts understands version ${String(SCHEMA_VERSION)}.`
+    )
+  }
 
+  let migrated = false
   runImmediateTransaction(database, () => {
     const versionRow = database.prepare('PRAGMA user_version').get() as
       | { user_version: number }
       | undefined
-    let currentVersion = versionRow?.user_version ?? 0
+    const currentVersion = versionRow?.user_version ?? 0
+    if (currentVersion === SCHEMA_VERSION) return
+    if (currentVersion !== 0 && currentVersion !== 1) {
+      throw new Error(
+        `The API key database uses unsupported schema version ${String(currentVersion)}; ` +
+          `this macts understands version ${String(SCHEMA_VERSION)}.`
+      )
+    }
 
-    if (currentVersion < 1) {
+    if (currentVersion === 0) {
       const columns = database.prepare("PRAGMA table_info('api_keys')").all() as {
         name: string
       }[]
       if (!columns.some((column) => column.name === 'encrypted')) {
         database.exec('ALTER TABLE api_keys ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0')
       }
-      database.exec('PRAGMA user_version = 1')
-      currentVersion = 1
     }
 
     installLegacyWriteGuards(database)
     ensureDatabaseEncryptionKey(database)
     migrateSigningDerivedRows(database)
     database.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`)
+    migrated = true
   })
-  return true
+  return migrated
 }
 
 /** Run one synchronous store mutation under the cross-process writer lock. */
@@ -280,7 +289,7 @@ function runImmediateTransaction<T>(database: SqliteDatabase, work: () => T): T 
   })
 }
 
-/** Keep pre-v3 clients from writing signing-derived ciphertext after migration. */
+/** Keep clients on the shipped v1 schema from writing legacy ciphertext after migration. */
 function installLegacyWriteGuards(database: SqliteDatabase): void {
   const upgradeMessage = 'Legacy API key format is read-only; upgrade macts before writing.'
   database.exec(`
@@ -575,18 +584,6 @@ function getSigningDerivedEncryptionKeys(): Buffer[] {
     }
   }
   return secrets.map((secret) => deriveEncryptionKey(secret))
-}
-
-/** Whether opening this store has legacy rows worth retrying under a writer lock. */
-function hasSigningDerivedRows(database: SqliteDatabase): boolean {
-  const retainedKey = database
-    .prepare('SELECT 1 AS found FROM api_keys WHERE encrypted = ? LIMIT 1')
-    .get(ENCRYPTION_SIGNING_DERIVED) as { found: number } | undefined
-  if (retainedKey !== undefined) return true
-  const retainedPolicy = database
-    .prepare('SELECT 1 AS found FROM api_key_policies WHERE encrypted = ? LIMIT 1')
-    .get(ENCRYPTION_SIGNING_DERIVED) as { found: number } | undefined
-  return retainedPolicy !== undefined
 }
 
 /** Re-encrypt every readable v1 row, retaining and marking rows from older rotations. */
@@ -1100,10 +1097,12 @@ export function loadKeyMetadata(): ApiKeyMetadata[] {
  */
 export function addKeyMetadata(metadata: ApiKeyMetadata, lockedDatabase?: SqliteDatabase): void {
   const database = lockedDatabase ?? getDb()
+  const encryptionKey = getEncryptionKey(database)
   const encrypted = encryptRow(
     JSON.stringify(metadata.permissions),
     JSON.stringify(metadata.originalPermissions),
-    metadata.keyPrefix
+    metadata.keyPrefix,
+    encryptionKey
   )
 
   const write = (database: SqliteDatabase): void => {
@@ -1303,7 +1302,10 @@ export type KeyRecordStatus = 'active' | 'revoked' | 'missing'
  */
 function openStatusDatabase(): SqliteDatabase | undefined {
   if (db !== null) return db
-  if (!fsSync.existsSync(DB_FILE)) return undefined
+  if (!fsSync.existsSync(DB_FILE)) {
+    if (fsSync.existsSync(LEGACY_JSON_FILE)) return getDb()
+    return undefined
+  }
   const { DatabaseSync } = loadSqlite()
   const database = new DatabaseSync(DB_FILE)
   database.exec(`PRAGMA busy_timeout = ${String(BUSY_TIMEOUT_MS)}`)
