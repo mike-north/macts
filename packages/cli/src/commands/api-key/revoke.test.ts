@@ -23,9 +23,11 @@ describe('ApiKeyRevokeCommand', () => {
     cli.register(ApiKeyRevokeCommand)
   })
 
-  it('regression: revokes a retained legacy row by id without readable metadata', async () => {
+  it('regression: revokes by id without ever reading encrypted metadata', async () => {
     vi.mocked(runtime.getKeyRecordStatus).mockReturnValue('active')
-    vi.mocked(runtime.getKeyMetadata).mockReturnValue(undefined)
+    vi.mocked(runtime.getKeyMetadata).mockImplementation(() => {
+      throw new Error('database encryption key is unavailable')
+    })
     vi.mocked(runtime.revokeKey).mockReturnValue(true)
     const { stdout, stderr, getStdout, getStderr } = createMockStreams()
 
@@ -36,6 +38,7 @@ describe('ApiKeyRevokeCommand', () => {
 
     expect(exitCode).toBe(0)
     expect(runtime.revokeKey).toHaveBeenCalledWith('key_retained')
+    expect(runtime.getKeyMetadata).not.toHaveBeenCalled()
     expect(getStderr()).toBe('')
     expect(getStdout()).toContain('key_retained')
   })

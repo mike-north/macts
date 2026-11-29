@@ -1,10 +1,11 @@
 /** Issuance and signing-secret replacement share one cross-process writer lock. */
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PROCESS_UAT_TIMEOUT_MS, runTestChild } from '../child-process-test-helper.js'
+import { loadSqlite } from '../storage/sqlite.js'
 
 const entry = pathToFileURL(
   resolve(dirname(fileURLToPath(import.meta.url)), '../../dist/index.js')
@@ -52,9 +53,11 @@ if (role === 'issue') {
     return fd
   }
   let paused = false
+  let secretReads = 0
   fs.readFileSync = (file, ...args) => {
     const value = readFileSync(file, ...args)
-    if (!paused && (isSecret(file) || secretFds.has(file))) {
+    if (isSecret(file) || secretFds.has(file)) secretReads += 1
+    if (!paused && secretReads >= 2) {
       paused = true
       writeFileSync(dir + '/issuance-read-secret', '')
       wait(dir + '/release-issuance')
@@ -87,10 +90,10 @@ if (role === 'rotate') {
 if (role === 'issue') {
   m.loadKeyMetadata()
   const created = await m.createApiKey({ name: 'concurrent', permissions: ['calendar:events:list'] })
-  process.stdout.write(JSON.stringify({ token: created.token, validBeforeRotation: (await m.validateApiKey(created.token)).valid }))
+  writeFileSync(dir + '/issuance-result', JSON.stringify({ token: created.token, validBeforeRotation: (await m.validateApiKey(created.token)).valid }))
 }
 if (role === 'verify') {
-  process.stdout.write(String((await m.validateApiKey(process.argv[4])).valid))
+  writeFileSync(dir + '/verification-result', String((await m.validateApiKey(process.argv[4])).valid))
 }
 `
     )
@@ -104,14 +107,25 @@ if (role === 'verify') {
     let rotation: ReturnType<typeof child> | undefined
     try {
       await waitFor(join(work, 'issuance-read-secret'))
+      const probe = new (loadSqlite().DatabaseSync)(join(home, 'api-keys.db'))
+      try {
+        probe.exec('PRAGMA busy_timeout = 0')
+        expect(() => {
+          probe.exec('BEGIN IMMEDIATE')
+        }).toThrow(/busy|locked/i)
+      } finally {
+        probe.close()
+      }
+
       rotation = child('rotate')
       await waitFor(join(work, 'rotation-started'))
-      await new Promise((resolve) => setTimeout(resolve, 100))
       expect(existsSync(join(work, 'rotation-lock-acquired'))).toBe(false)
 
       writeFileSync(join(work, 'release-issuance'), '')
       await waitFor(join(work, 'rotation-lock-acquired'))
-      const issued = JSON.parse((await issuance).stdout) as {
+      await waitFor(join(work, 'issuance-result'))
+      await issuance
+      const issued = JSON.parse(readFileSync(join(work, 'issuance-result'), 'utf8')) as {
         token: string
         validBeforeRotation: boolean
       }
@@ -119,7 +133,8 @@ if (role === 'verify') {
 
       writeFileSync(join(work, 'release-rotation'), '')
       await rotation
-      const { stdout: validAfterRotation } = await child('verify', issued.token)
+      await child('verify', issued.token)
+      const validAfterRotation = readFileSync(join(work, 'verification-result'), 'utf8')
       expect(validAfterRotation).toBe('false')
     } finally {
       writeFileSync(join(work, 'release-issuance'), '')

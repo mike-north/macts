@@ -72,6 +72,7 @@ describe('database key hardening', () => {
 
   afterEach(() => {
     storage?.closeKeyStore()
+    vi.restoreAllMocks()
     if (previousHome === undefined) delete process.env['MACTS_HOME']
     else process.env['MACTS_HOME'] = previousHome
     if (previousSecret === undefined) delete process.env['MACTS_API_KEY_SECRET']
@@ -161,6 +162,41 @@ describe('database key hardening', () => {
     expect(row.encrypted).toBe(2)
   })
 
+  it('regression: tries the existing file secret after an environment override fails', async () => {
+    const fileSecret = 'legacy-file-secret'
+    const secrets = path.join(home, 'secrets')
+    fs.mkdirSync(secrets, { recursive: true })
+    fs.writeFileSync(path.join(secrets, 'api-key-secret'), fileSecret, { mode: 0o600 })
+    seedV1Database(home, { signingSecret: fileSecret }).close()
+    process.env['MACTS_API_KEY_SECRET'] = 'new-environment-signing-secret'
+
+    storage = await import('./storage.js')
+
+    expect(storage.loadKeyMetadata().map((key) => key.id)).toEqual(['key_legacy'])
+    const database = new DatabaseSync(path.join(home, 'api-keys.db'))
+    const row = database
+      .prepare("SELECT encrypted FROM api_keys WHERE id = 'key_legacy'")
+      .get() as { encrypted: number }
+    database.close()
+    expect(row.encrypted).toBe(2)
+    expect(await storage.getSigningSecret()).toBe('new-environment-signing-secret')
+  })
+
+  it('regression: an unrelated policy miss does not retry retained rows or take a writer lock', async () => {
+    const secrets = path.join(home, 'secrets')
+    fs.mkdirSync(secrets, { recursive: true })
+    fs.writeFileSync(path.join(secrets, 'api-key-secret'), 'wrong-secret', { mode: 0o600 })
+    seedV1Database(home, { signingSecret: 'unavailable-legacy-secret' }).close()
+    storage = await import('./storage.js')
+    expect(storage.loadKeyMetadata()).toEqual([])
+
+    const execSpy = vi.spyOn(DatabaseSync.prototype, 'exec')
+    execSpy.mockClear()
+    expect(storage.getKeyPolicy('key_unrelated')).toBeUndefined()
+
+    expect(execSpy.mock.calls.some(([sql]) => sql.includes('BEGIN IMMEDIATE'))).toBe(false)
+  })
+
   it('regression: refuses to replace a missing database key in a fresh process', async () => {
     storage = await import('./storage.js')
     storage.addKeyMetadata({
@@ -172,6 +208,57 @@ describe('database key hardening', () => {
       revoked: false,
       keyPrefix: 'encrypted-prefix',
     })
+    storage.closeKeyStore()
+    const keyFile = path.join(home, 'secrets', 'api-key-database-key')
+    fs.unlinkSync(keyFile)
+
+    vi.resetModules()
+    storage = await import('./storage.js')
+    expect(() => storage?.loadKeyMetadata()).toThrow(/restore.*database encryption key/i)
+    expect(fs.existsSync(keyFile)).toBe(false)
+  })
+
+  it.each(['missing', 'blank'] as const)(
+    'regression: revokes by id with a %s database key file',
+    async (damage) => {
+      storage = await import('./storage.js')
+      storage.addKeyMetadata({
+        id: `key_${damage}_database_key`,
+        name: 'Emergency revoke',
+        permissions: ['calendar:events:list'],
+        originalPermissions: ['calendar:events:list'],
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        revoked: false,
+        keyPrefix: 'emergency-prefix',
+      })
+      storage.closeKeyStore()
+      const keyFile = path.join(home, 'secrets', 'api-key-database-key')
+      if (damage === 'missing') fs.unlinkSync(keyFile)
+      else fs.writeFileSync(keyFile, ' ')
+
+      vi.resetModules()
+      storage = await import('./storage.js')
+      const id = `key_${damage}_database_key`
+      expect(storage.revokeKey(id)).toBe(true)
+      expect(storage.getKeyRecordStatus(id)).toBe('revoked')
+    }
+  )
+
+  it('regression: persists database-key identity after encrypted rows are deleted', async () => {
+    storage = await import('./storage.js')
+    storage.loadKeyMetadata()
+    storage.closeKeyStore()
+    const keyFile = path.join(home, 'secrets', 'api-key-database-key')
+    fs.writeFileSync(keyFile, Buffer.alloc(32, 19).toString('base64'))
+
+    vi.resetModules()
+    storage = await import('./storage.js')
+    expect(() => storage?.loadKeyMetadata()).toThrow(/database encryption key.*does not match/i)
+  })
+
+  it('regression: a persisted fingerprint prevents regeneration after all rows are deleted', async () => {
+    storage = await import('./storage.js')
+    storage.loadKeyMetadata()
     storage.closeKeyStore()
     const keyFile = path.join(home, 'secrets', 'api-key-database-key')
     fs.unlinkSync(keyFile)

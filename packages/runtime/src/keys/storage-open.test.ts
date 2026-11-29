@@ -93,4 +93,19 @@ describe('opening the key store', () => {
     expect(statements[0]).toContain('busy_timeout')
     expect(statements.length).toBeGreaterThan(1)
   })
+
+  it('regression: reopening an already-current store with no retained rows takes no writer lock', async () => {
+    storage.loadKeyMetadata()
+    storage.closeKeyStore()
+    execSpy?.mock.calls.splice(0)
+    retryRanges.length = 0
+    retryCalls.length = 0
+    vi.resetModules()
+    storage = await import('./storage.js')
+
+    expect(storage.getKeyPolicy('key_without_policy')).toBeUndefined()
+
+    const statements = (execSpy?.mock.calls ?? []).map(([sql]) => sql)
+    expect(statements.some((sql) => sql.includes('BEGIN IMMEDIATE'))).toBe(false)
+  })
 })

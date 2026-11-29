@@ -33,12 +33,17 @@ import * as storage from './storage.js'
 
 vi.mock('./storage.js', async () => {
   const actual = await vi.importActual<typeof storage>('./storage.js')
+  const getSigningSecret = vi
+    .fn<() => Promise<string>>()
+    .mockResolvedValue('test-secret-key-for-coherence')
   return {
     ...actual,
-    getSigningSecret: vi.fn().mockResolvedValue('test-secret-key-for-coherence'),
+    getSigningSecret,
     addKeyMetadata: vi.fn().mockResolvedValue(undefined),
     generateKeyId: vi.fn().mockReturnValue('key_coherence'),
-    withKeyMutationLock: vi.fn(<T>(work: (database: never) => Promise<T>) => work({} as never)),
+    withKeyIssuanceLock: vi.fn(async <T>(work: (database: never, secret: string) => T) =>
+      work({} as never, await getSigningSecret())
+    ),
     // Keys are not written to a store here, so report every key as stored and
     // unrevoked; validation refuses a key with no stored record.
     getKeyRecordStatus: vi.fn().mockReturnValue('active'),

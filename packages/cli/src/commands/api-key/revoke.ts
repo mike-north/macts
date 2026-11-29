@@ -1,10 +1,5 @@
 import { Command, Option } from 'clipanion'
-import {
-  revokeKey,
-  getKeyMetadata,
-  getKeyRecordStatus,
-  extractKeyIdFromToken,
-} from '@macts/runtime'
+import { revokeKey, getKeyRecordStatus, extractKeyIdFromToken } from '@macts/runtime'
 import { createFormatter } from '../../output/index.js'
 
 /**
@@ -62,8 +57,6 @@ export class ApiKeyRevokeCommand extends Command {
         return 1
       }
 
-      const metadata = getKeyMetadata(keyId)
-
       // Revoke the key
       const success = revokeKey(keyId)
       if (!success) {
@@ -76,12 +69,10 @@ export class ApiKeyRevokeCommand extends Command {
           formatter.format({
             success: true,
             keyId,
-            name: metadata?.name,
           }) + '\n'
         )
       } else {
-        const label = metadata === undefined ? keyId : `"${metadata.name}" (${keyId})`
-        this.context.stdout.write(formatter.formatSuccess(`Revoked key ${label}`) + '\n')
+        this.context.stdout.write(formatter.formatSuccess(`Revoked key ${keyId}`) + '\n')
       }
 
       return 0
