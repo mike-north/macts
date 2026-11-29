@@ -109,22 +109,21 @@ describe('signing secret publication', () => {
     await expect(storage.getSigningSecret()).rejects.toThrow(/empty/i)
     expect(fs.readFileSync(path.join(dir, 'api-key-secret'), 'utf8')).toBe(contents)
   })
-  it('refuses an empty secret when metadata encryption is used first', async () => {
+  it('keeps metadata encryption independent from an empty signing secret', async () => {
     const dir = path.join(home, 'secrets')
     fs.mkdirSync(dir)
     fs.writeFileSync(path.join(dir, 'api-key-secret'), '  ')
     const storage = await import('./storage.js')
-    expect(() => {
-      storage.addKeyMetadata({
-        id: 'key_test',
-        name: 'test',
-        permissions: [],
-        originalPermissions: [],
-        createdAt: new Date('2024-01-01T00:00:00Z'),
-        revoked: false,
-        keyPrefix: 'test',
-      })
-    }).toThrow(/empty/i)
+    storage.addKeyMetadata({
+      id: 'key_test',
+      name: 'test',
+      permissions: [],
+      originalPermissions: [],
+      createdAt: new Date('2024-01-01T00:00:00Z'),
+      revoked: false,
+      keyPrefix: 'test',
+    })
+    expect(storage.getKeyMetadata('key_test')?.name).toBe('test')
     storage.closeKeyStore()
   })
   it('removes the temporary file when writing fails', async () => {
@@ -192,7 +191,10 @@ describe('signing secret publication', () => {
       expect(fs.readFileSync(path.join(home, 'secrets', 'api-key-secret'), 'utf8') === before).toBe(
         true
       )
-      expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual(['api-key-secret'])
+      expect(fs.readdirSync(path.join(home, 'secrets')).sort()).toEqual([
+        'api-key-database-key',
+        'api-key-secret',
+      ])
     }
   )
   it('warns when candidate cleanup is refused without masking the operation error', async () => {
@@ -240,7 +242,7 @@ describe('signing secret publication', () => {
     expect(fs.existsSync(path.join(home, 'secrets', 'api-key-secret'))).toBe(false)
   })
   it.each(['removed', 'blank'])(
-    'fails closed in metadata encryption when a cached file is %s',
+    'keeps metadata encryption usable when the signing-secret file is %s',
     async (state) => {
       const storage = await import('./storage.js')
       const policy = {
@@ -249,13 +251,13 @@ describe('signing secret publication', () => {
         apps: [],
         tags: [],
       }
+      await storage.getSigningSecret()
       storage.setKeyPolicy('probe', policy)
       const file = path.join(home, 'secrets', 'api-key-secret')
       if (state === 'removed') fs.unlinkSync(file)
       else fs.writeFileSync(file, ' ')
-      expect(() => {
-        storage.setKeyPolicy('probe', policy)
-      }).toThrow()
+      storage.setKeyPolicy('probe', policy)
+      expect(storage.getKeyPolicy('probe')).toEqual(policy)
       storage.closeKeyStore()
     }
   )

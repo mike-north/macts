@@ -25,7 +25,9 @@ import {
   deleteKeyMetadata,
   generateKeyId,
   getSigningSecret,
+  loadKeyMetadata,
   revokeKey,
+  setSigningSecret,
   updateKeyMetadata,
 } from './storage.js'
 import { validateApiKey } from './validator.js'
@@ -161,5 +163,29 @@ describe('validateApiKey against the key store: changes in this process are seen
     const result = await validateApiKey(token)
     assertValidationSuccess(result)
     expect(result.payload.permissions).toEqual(['calendar:events:list'])
+  })
+})
+
+describe('signing-secret rotation keeps stored key records readable', () => {
+  it('regression: lists keys from both signing generations while only the new token validates', async () => {
+    const first = await createApiKey({
+      name: 'Before rotation',
+      permissions: ['calendar:events:list'],
+    })
+
+    await setSigningSecret('replacement-signing-secret')
+
+    const second = await createApiKey({
+      name: 'After rotation',
+      permissions: ['calendar:events:list'],
+    })
+
+    const listed = loadKeyMetadata().map((key) => key.id)
+    expect(listed).toContain(first.keyId)
+    expect(listed).toContain(second.keyId)
+    const oldValidation = await validateApiKey(first.token)
+    assertValidationFailure(oldValidation)
+    expect(oldValidation.errorCode).toBe('INVALID_SIGNATURE')
+    assertValidationSuccess(await validateApiKey(second.token))
   })
 })

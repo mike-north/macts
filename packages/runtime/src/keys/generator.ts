@@ -20,13 +20,10 @@ import {
 } from '@macts/core'
 import type { CreateApiKeyOptions, CreateApiKeyResult } from './types.js'
 import { calculateExpiration } from './types.js'
-import { getSigningSecret, addKeyMetadata, deleteKeyMetadata, generateKeyId } from './storage.js'
+import { getSigningSecret, addKeyMetadata, generateKeyId, withKeyMutationLock } from './storage.js'
 
 /** API key prefix for identification */
 const KEY_PREFIX = 'macts_sk_'
-
-/** Bound issuance when another process is rotating the shared signing secret. */
-const MAX_ISSUANCE_ATTEMPTS = 3
 
 /**
  * Error thrown when a coarse permission is requested without a manifest to
@@ -202,11 +199,10 @@ export async function createApiKey(
     payload.exp = exp
   }
 
-  // Signing and metadata encryption both depend on the shared secret. Rotation
-  // may happen in another process between those operations, so commit the
-  // record, re-read the generation, and discard/retry any mixed-generation
-  // issuance. Exhausting the bound fails without leaving a token record behind.
-  for (let attempt = 0; attempt < MAX_ISSUANCE_ATTEMPTS; attempt += 1) {
+  // Issuance and signing-secret replacement take the same SQLite writer lock
+  // across processes. Once this work commits, the returned token and its record
+  // describe one signing generation; a later rotation may invalidate it normally.
+  return withKeyMutationLock(async () => {
     const secret = await getSigningSecret()
     const secretKey = new TextEncoder().encode(secret)
     const token = await new jose.SignJWT(payload as unknown as jose.JWTPayload)
@@ -225,24 +221,12 @@ export async function createApiKey(
     }
 
     addKeyMetadata(metadata)
-    let committed = false
-    try {
-      committed = (await getSigningSecret()) === secret
-      if (committed) {
-        return {
-          token: KEY_PREFIX + token,
-          keyId,
-          metadata,
-        }
-      }
-    } finally {
-      if (!committed) deleteKeyMetadata(keyId)
+    return {
+      token: KEY_PREFIX + token,
+      keyId,
+      metadata,
     }
-  }
-
-  throw new Error(
-    `Could not create API key because the signing secret changed ${String(MAX_ISSUANCE_ATTEMPTS)} times.`
-  )
+  })
 }
 
 /**

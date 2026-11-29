@@ -31,7 +31,7 @@ async function waitFor(file: string): Promise<void> {
   throw new Error('Timed out waiting for the competing publisher')
 }
 
-it.each(['sync-wins', 'external-wins', 'own-wins', 'eight-callers'])(
+it.each(['external-wins', 'own-wins', 'eight-callers'])(
   'adopts the current secret when %s',
   async (mode) => {
     const winner = join(work, 'winner.mjs')
@@ -66,7 +66,6 @@ if (mode !== 'eight-callers') {
   syncBuiltinESMExports()
 }
 const m = await import(${JSON.stringify(entry)})
-const policy = { version: '1', defaultDisposition: 'forbidden', apps: [], tags: [] }
 try {
   if (mode === 'eight-callers') {
     const results = await Promise.all(Array.from({ length: 8 }, () => m.getSigningSecret()))
@@ -75,17 +74,16 @@ try {
   } else {
     const pending = m.getSigningSecret().then(value => ({ ok: true, value }), () => ({ ok: false }))
     await writeGate.ready
-    if (mode === 'sync-wins') m.setKeyPolicy('probe', policy)
     if (mode === 'external-wins') {
       fs.writeFileSync(dir + '/winner-request', '')
       while (!fs.existsSync(dir + '/winner-done')) await new Promise(r => setTimeout(r, 10))
     }
     writeGate.release()
-    if (mode !== 'sync-wins') { await unlinkGate.ready; m.setKeyPolicy('probe', policy) }
+    await unlinkGate.ready
     const disk = fs.readFileSync(file, 'utf8').trim(), identity = fs.statSync(file).ino
     unlinkGate.release()
     const result = await pending
-    process.stdout.write(JSON.stringify({ matches: result.ok && result.value === disk, unchanged: fs.statSync(file).ino === identity && fs.readFileSync(file, 'utf8').trim() === disk, clean: fs.readdirSync(process.env.MACTS_HOME + '/secrets').length === 1, sync: m.getKeyPolicy('probe')?.version === '1' }))
+    process.stdout.write(JSON.stringify({ matches: result.ok && result.value === disk, unchanged: fs.statSync(file).ino === identity && fs.readFileSync(file, 'utf8').trim() === disk, clean: fs.readdirSync(process.env.MACTS_HOME + '/secrets').length === 1 }))
   }
 } finally { writeGate.release(); unlinkGate.release(); m.closeKeyStore() }
 `
@@ -121,7 +119,7 @@ try {
     expect(JSON.parse(stdout)).toEqual(
       mode === 'eight-callers'
         ? { matches: true, clean: true }
-        : { matches: true, unchanged: true, clean: true, sync: true }
+        : { matches: true, unchanged: true, clean: true }
     )
   },
   PROCESS_UAT_TIMEOUT_MS

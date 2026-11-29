@@ -42,9 +42,8 @@ describe('storage integration', () => {
     // Close database and restore environment
     storage.closeKeyStore()
     process.env['HOME'] = originalHome
-    if (originalEnvSecret) {
-      process.env['MACTS_API_KEY_SECRET'] = originalEnvSecret
-    }
+    if (originalEnvSecret === undefined) delete process.env['MACTS_API_KEY_SECRET']
+    else process.env['MACTS_API_KEY_SECRET'] = originalEnvSecret
 
     // Clean up temp directory
     try {
@@ -71,6 +70,52 @@ describe('storage integration', () => {
       const stats = fs.statSync(mactsDir)
       // 0o700 = owner rwx only
       expect(stats.mode & 0o777).toBe(0o700)
+    })
+
+    it('regression: creates the independent database encryption key with owner-only permissions', () => {
+      storage.loadKeyMetadata()
+
+      const keyPath = path.join(tempDir, '.macts', 'secrets', 'api-key-database-key')
+      expect(fs.statSync(keyPath).mode & 0o777).toBe(0o600)
+      expect(Buffer.from(fs.readFileSync(keyPath, 'utf8').trim(), 'base64')).toHaveLength(32)
+    })
+
+    it('regression: keeps database encryption independent from the signing-secret environment', () => {
+      process.env['MACTS_API_KEY_SECRET'] = 'first-signing-secret'
+      storage.addKeyMetadata({
+        id: 'key_environment_independent',
+        name: 'Environment independent',
+        permissions: ['calendar:events:list'],
+        originalPermissions: ['calendar:events:list'],
+        createdAt: new Date('2026-01-15T10:00:00.000Z'),
+        revoked: false,
+        keyPrefix: 'macts_sk_probe',
+      })
+      const keyPath = path.join(tempDir, '.macts', 'secrets', 'api-key-database-key')
+      const databaseKey = fs.readFileSync(keyPath, 'utf8')
+
+      process.env['MACTS_API_KEY_SECRET'] = 'replacement-signing-secret'
+
+      expect(storage.getKeyMetadata('key_environment_independent')?.name).toBe(
+        'Environment independent'
+      )
+      expect(fs.readFileSync(keyPath, 'utf8')).toBe(databaseKey)
+    })
+
+    it('regression: never silently replaces a database key that vanishes after first use', () => {
+      storage.loadKeyMetadata()
+      const keyPath = path.join(tempDir, '.macts', 'secrets', 'api-key-database-key')
+      fs.unlinkSync(keyPath)
+
+      expect(() => {
+        storage.setKeyPolicy('probe', {
+          version: '1',
+          defaultDisposition: 'forbidden',
+          apps: [],
+          tags: [],
+        })
+      }).toThrow(/database encryption key file is missing/i)
+      expect(fs.existsSync(keyPath)).toBe(false)
     })
   })
 

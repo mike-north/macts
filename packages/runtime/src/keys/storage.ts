@@ -27,7 +27,7 @@ import type { ApiKeyMetadata, GovernancePolicy } from '@macts/core'
 import { parsePolicy } from '@macts/core'
 import { getLogger } from '../logger.js'
 import { getMactsHome } from '../paths.js'
-import { deriveEncryptionKey, encrypt, decrypt } from './encryption.js'
+import { deriveEncryptionKey, generateEncryptionKey, encrypt, decrypt } from './encryption.js'
 import {
   loadSqlite,
   retryWhileBusy,
@@ -53,6 +53,12 @@ const SECRETS_DIR = path.join(MACTS_DIR, 'secrets')
 /** File path for API key signing secret */
 const SECRET_FILE = path.join(SECRETS_DIR, 'api-key-secret')
 
+/**
+ * Stable key for metadata encryption. This identity is deliberately separate
+ * from the signing secret so token rotation never makes stored records unreadable.
+ */
+const DATABASE_KEY_FILE = path.join(SECRETS_DIR, 'api-key-database-key')
+
 /** File path for SQLite database */
 const DB_FILE = path.join(MACTS_DIR, 'api-keys.db')
 
@@ -65,11 +71,11 @@ const SECRET_ENV_VAR = 'MACTS_API_KEY_SECRET'
 /** Singleton database instance */
 let db: SqliteDatabase | null = null
 
-/** Secret last selected from the environment or the shared file. */
-let cachedSigningSecret: string | null = null
+/** Database key already observed by this process; its identity may never change. */
+let cachedDatabaseEncryptionKey: Buffer | null = null
 
-/** Cached encryption key derived from signing secret */
-let cachedEncryptionKey: Buffer | null = null
+/** Once used, a missing database key must fail closed rather than mint a new identity. */
+let hasSeenDatabaseKeyFile = false
 
 /** Once a file has been used, its disappearance must not create a new identity. */
 let hasSeenSecretFile = false
@@ -82,8 +88,20 @@ function hasUsedSecretFile(): boolean {
 /** Concurrent asynchronous initializers share the same candidate publication. */
 let pendingSecretCreation: Promise<string> | null = null
 
+/** Same-process mutations queue before taking the cross-process SQLite writer lock. */
+let keyMutationTail: Promise<void> = Promise.resolve()
+
 /** Current schema version (bump when adding migrations) */
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
+
+/** Row is plaintext and will be encrypted lazily with the database key. */
+const ENCRYPTION_PLAINTEXT = 0
+
+/** Row was encrypted with the signing-secret-derived key used by schema v1. */
+const ENCRYPTION_SIGNING_DERIVED = 1
+
+/** Row is encrypted with the stable database key. */
+const ENCRYPTION_DATABASE_KEY = 2
 
 /**
  * How long, in milliseconds, a statement waits for another connection's lock
@@ -105,7 +123,7 @@ interface KeyRow {
   expires_at: number | null // Unix timestamp in milliseconds, or null
   revoked: number // 0 or 1
   key_prefix: string // plaintext or encrypted blob
-  encrypted: number // 0 or 1
+  encrypted: number // ENCRYPTION_* generation marker
 }
 
 /**
@@ -197,36 +215,233 @@ function getDb(): SqliteDatabase {
  * Run schema migrations based on user_version pragma.
  */
 function migrateSchema(database: SqliteDatabase): void {
-  const versionRow = database.prepare('PRAGMA user_version').get() as
+  const observed = database.prepare('PRAGMA user_version').get() as
     | { user_version: number }
     | undefined
-  const currentVersion = versionRow?.user_version ?? 0
+  if ((observed?.user_version ?? 0) >= SCHEMA_VERSION) return
 
-  if (currentVersion < 1) {
-    // Migration 1: Add encrypted column if it doesn't exist
-    const columns = database.prepare("PRAGMA table_info('api_keys')").all() as {
-      name: string
-    }[]
-    const hasEncrypted = columns.some((col) => col.name === 'encrypted')
-    if (!hasEncrypted) {
-      database.exec('ALTER TABLE api_keys ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0')
+  retryWhileBusy(
+    () => {
+      runInTransaction(
+        database,
+        () => {
+          const versionRow = database.prepare('PRAGMA user_version').get() as
+            | { user_version: number }
+            | undefined
+          let currentVersion = versionRow?.user_version ?? 0
+
+          if (currentVersion < 1) {
+            const columns = database.prepare("PRAGMA table_info('api_keys')").all() as {
+              name: string
+            }[]
+            if (!columns.some((column) => column.name === 'encrypted')) {
+              database.exec('ALTER TABLE api_keys ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0')
+            }
+            database.exec('PRAGMA user_version = 1')
+            currentVersion = 1
+          }
+
+          if (currentVersion < 2) {
+            migrateSigningDerivedRows(database)
+            database.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`)
+          }
+        },
+        { immediate: true }
+      )
+    },
+    { deadline: Date.now() + BUSY_TIMEOUT_MS }
+  )
+}
+
+/**
+ * Serialize signing-identity mutations with issuance. The SQLite immediate
+ * transaction is the cross-process mutex; the promise queue prevents two
+ * asynchronous callers in this process from nesting transactions on one
+ * connection. Work may await, but every database write it performs uses this
+ * connection and commits before another process can publish a signing secret.
+ */
+export async function withKeyMutationLock<T>(work: () => Promise<T>): Promise<T> {
+  const predecessor = keyMutationTail
+  let release!: () => void
+  keyMutationTail = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await predecessor
+
+  try {
+    const database = getDb()
+    retryWhileBusy(
+      () => {
+        database.exec('BEGIN IMMEDIATE')
+      },
+      {
+        deadline: Date.now() + BUSY_TIMEOUT_MS,
+      }
+    )
+    try {
+      const result = await work()
+      database.exec('COMMIT')
+      return result
+    } catch (error) {
+      try {
+        database.exec('ROLLBACK')
+      } catch {
+        // SQLite may already have ended the transaction; preserve the work error.
+      }
+      throw error
     }
-
-    database.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`)
+  } finally {
+    release()
   }
 }
 
 /**
- * Get the metadata key after checking the same secret used for signing.
+ * Validate the complete database key stored on disk.
  */
+function requireDatabaseEncryptionKey(contents: string): Buffer {
+  const encoded = contents.trim()
+  const key = Buffer.from(encoded, 'base64')
+  if (key.length !== 32 || key.toString('base64') !== encoded) {
+    throw new Error('The API key database encryption key file is invalid.')
+  }
+  return key
+}
+
+/** A private database-key candidate in the publication directory. */
+function databaseKeyCandidatePath(): string {
+  return path.join(SECRETS_DIR, `.api-key-database-key-${crypto.randomBytes(16).toString('hex')}`)
+}
+
+/** Report cleanup failures without exposing key material or replacing the operation result. */
+function warnDatabaseKeyCleanup(candidate: string, action: string, error: unknown): void {
+  process.emitWarning(`Could not ${action} database key candidate ${candidate}: ${String(error)}`)
+}
+
+/**
+ * Read or atomically publish the stable database key. A hard link selects one
+ * complete winner across processes; after this process has observed a key,
+ * disappearance fails closed rather than creating a different identity.
+ */
+function readOrCreateDatabaseKeySync(): Buffer {
+  try {
+    return requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  if (hasSeenDatabaseKeyFile) {
+    throw new Error('The API key database encryption key file is missing.')
+  }
+
+  fsSync.mkdirSync(SECRETS_DIR, { recursive: true, mode: 0o700 })
+  const candidate = databaseKeyCandidatePath()
+  const fd = fsSync.openSync(candidate, 'wx', 0o600)
+  try {
+    try {
+      fsSync.writeFileSync(fd, generateEncryptionKey().toString('base64'))
+      fsSync.fsyncSync(fd)
+    } catch (error) {
+      try {
+        fsSync.closeSync(fd)
+      } catch (closeError) {
+        warnDatabaseKeyCleanup(candidate, 'close', closeError)
+      }
+      throw error
+    }
+    fsSync.closeSync(fd)
+    try {
+      fsSync.linkSync(candidate, DATABASE_KEY_FILE)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    }
+    return requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+  } finally {
+    try {
+      fsSync.unlinkSync(candidate)
+    } catch (error) {
+      warnDatabaseKeyCleanup(candidate, 'remove', error)
+    }
+  }
+}
+
+/** Get the stable metadata key, rejecting disappearance or replacement after first use. */
 function getEncryptionKey(): Buffer {
+  const key = readOrCreateDatabaseKeySync()
+  if (cachedDatabaseEncryptionKey !== null && !cachedDatabaseEncryptionKey.equals(key)) {
+    throw new Error('The API key database encryption key changed unexpectedly.')
+  }
+  cachedDatabaseEncryptionKey = key
+  hasSeenDatabaseKeyFile = true
+  return key
+}
+
+/** Derive the key used by schema v1 solely to migrate its existing ciphertext. */
+function getSigningDerivedEncryptionKey(): Buffer {
   if (!process.env[SECRET_ENV_VAR] && !hasSeenSecretFile) {
     readOrCreateSecretSync()
     hasSeenSecretFile = true
   }
-  const secret = refreshSigningSecret()
-  cachedEncryptionKey ??= deriveEncryptionKey(secret)
-  return cachedEncryptionKey
+  return deriveEncryptionKey(refreshSigningSecret())
+}
+
+/** Re-encrypt every readable v1 row, retaining and marking rows from older rotations. */
+function migrateSigningDerivedRows(database: SqliteDatabase): void {
+  const keyRows = database
+    .prepare('SELECT * FROM api_keys WHERE encrypted = ?')
+    .all(ENCRYPTION_SIGNING_DERIVED) as unknown as KeyRow[]
+  const policyRows = database
+    .prepare('SELECT * FROM api_key_policies WHERE encrypted = ?')
+    .all(ENCRYPTION_SIGNING_DERIVED) as unknown as KeyPolicyRow[]
+  const databaseKey = getEncryptionKey()
+  if (keyRows.length === 0 && policyRows.length === 0) return
+
+  let signingDerivedKey: Buffer | undefined
+  try {
+    signingDerivedKey = getSigningDerivedEncryptionKey()
+  } catch {
+    // Each retained row is reported below without including ciphertext or secret material.
+  }
+
+  for (const row of keyRows) {
+    try {
+      if (signingDerivedKey === undefined) throw new Error('legacy key unavailable')
+      const permissions = decrypt(row.permissions, signingDerivedKey)
+      const originalPermissions = decrypt(row.original_permissions, signingDerivedKey)
+      const keyPrefix = decrypt(row.key_prefix, signingDerivedKey)
+      const encrypted = encryptRow(permissions, originalPermissions, keyPrefix, databaseKey)
+      database
+        .prepare(
+          `UPDATE api_keys SET permissions = ?, original_permissions = ?, key_prefix = ?, encrypted = ?
+           WHERE id = ?`
+        )
+        .run(
+          encrypted.permissions,
+          encrypted.originalPermissions,
+          encrypted.keyPrefix,
+          ENCRYPTION_DATABASE_KEY,
+          row.id
+        )
+    } catch {
+      getLogger().warn(
+        { keyId: row.id },
+        'Could not migrate API key metadata to the database encryption key; retaining the row'
+      )
+    }
+  }
+
+  for (const row of policyRows) {
+    try {
+      if (signingDerivedKey === undefined) throw new Error('legacy key unavailable')
+      const policy = decrypt(row.policy, signingDerivedKey)
+      database
+        .prepare('UPDATE api_key_policies SET policy = ?, encrypted = ? WHERE key_id = ?')
+        .run(encrypt(policy, databaseKey), ENCRYPTION_DATABASE_KEY, row.key_id)
+    } catch {
+      getLogger().warn(
+        { keyId: row.key_id },
+        'Could not migrate API key policy to the database encryption key; retaining the row'
+      )
+    }
+  }
 }
 
 /**
@@ -235,13 +450,13 @@ function getEncryptionKey(): Buffer {
 function encryptRow(
   permissions: string,
   originalPermissions: string,
-  keyPrefix: string
+  keyPrefix: string,
+  key: Buffer = getEncryptionKey()
 ): {
   permissions: string
   originalPermissions: string
   keyPrefix: string
 } {
-  const key = getEncryptionKey()
   return {
     permissions: encrypt(permissions, key),
     originalPermissions: encrypt(originalPermissions, key),
@@ -250,12 +465,18 @@ function encryptRow(
 }
 
 /**
- * Decrypt sensitive fields from a key row after reading from the database.
- * If the row is not encrypted (encrypted === 0), returns values as-is.
+ * Decrypt sensitive fields from a current key row. A retained v1 row returns
+ * undefined because its signing-derived key is no longer available.
  */
-function decryptRow(row: KeyRow): KeyRow {
-  if (row.encrypted === 0) {
+function decryptRow(row: KeyRow): KeyRow | undefined {
+  if (row.encrypted === ENCRYPTION_PLAINTEXT) {
     return row
+  }
+  if (row.encrypted === ENCRYPTION_SIGNING_DERIVED) {
+    return undefined
+  }
+  if (row.encrypted !== ENCRYPTION_DATABASE_KEY) {
+    throw new Error(`Unsupported API key encryption generation: ${String(row.encrypted)}`)
   }
   const key = getEncryptionKey()
   return {
@@ -271,7 +492,7 @@ function decryptRow(row: KeyRow): KeyRow {
  * Called lazily on read when an unencrypted row is encountered.
  */
 function autoEncryptRow(database: SqliteDatabase, row: KeyRow): KeyRow {
-  if (row.encrypted === 1) {
+  if (row.encrypted !== ENCRYPTION_PLAINTEXT) {
     return row
   }
 
@@ -283,17 +504,23 @@ function autoEncryptRow(database: SqliteDatabase, row: KeyRow): KeyRow {
         permissions = ?,
         original_permissions = ?,
         key_prefix = ?,
-        encrypted = 1
+        encrypted = ?
       WHERE id = ?`
     )
-    .run(encrypted.permissions, encrypted.originalPermissions, encrypted.keyPrefix, row.id)
+    .run(
+      encrypted.permissions,
+      encrypted.originalPermissions,
+      encrypted.keyPrefix,
+      ENCRYPTION_DATABASE_KEY,
+      row.id
+    )
 
   return {
     ...row,
     permissions: encrypted.permissions,
     original_permissions: encrypted.originalPermissions,
     key_prefix: encrypted.keyPrefix,
-    encrypted: 1,
+    encrypted: ENCRYPTION_DATABASE_KEY,
   }
 }
 
@@ -329,7 +556,7 @@ function migrateFromJson(database: SqliteDatabase): void {
     const insert = database.prepare(`
       INSERT OR IGNORE INTO api_keys
       (id, name, permissions, original_permissions, created_at, expires_at, revoked, key_prefix, encrypted)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
 
     const keys = storage.keys
@@ -348,7 +575,8 @@ function migrateFromJson(database: SqliteDatabase): void {
           new Date(key.createdAt).getTime(),
           key.expiresAt ? new Date(key.expiresAt).getTime() : null,
           key.revoked ? 1 : 0,
-          encrypted.keyPrefix
+          encrypted.keyPrefix,
+          ENCRYPTION_DATABASE_KEY
         )
       }
     })
@@ -368,8 +596,9 @@ function migrateFromJson(database: SqliteDatabase): void {
  * Convert a database row to ApiKeyMetadata.
  * Handles decryption of encrypted rows transparently.
  */
-function rowToMetadata(row: KeyRow): ApiKeyMetadata {
+function rowToMetadata(row: KeyRow): ApiKeyMetadata | undefined {
   const decrypted = decryptRow(row)
+  if (decrypted === undefined) return undefined
   return {
     id: decrypted.id,
     name: decrypted.name,
@@ -427,22 +656,17 @@ function requireStoredSecret(contents: string): string {
  * blank file after first use fails closed rather than creating a new secret.
  * The environment override does not consult the file.
  *
- * Rotation takes effect on the next key operation in each process. Tokens and
- * encrypted metadata created with the old secret cannot be verified or
- * decrypted with the new secret.
+ * Rotation takes effect on the next key operation in each process. It
+ * invalidates old tokens without changing the independent database key.
  */
 function refreshSigningSecret(): string {
   const envSecret = process.env[SECRET_ENV_VAR]
   if (envSecret) {
-    if (cachedSigningSecret !== envSecret) cachedEncryptionKey = null
-    cachedSigningSecret = envSecret
     return envSecret
   }
   const fd = fsSync.openSync(SECRET_FILE, 'r')
   try {
     const secret = requireStoredSecret(fsSync.readFileSync(fd, 'utf8'))
-    if (cachedSigningSecret !== secret) cachedEncryptionKey = null
-    cachedSigningSecret = secret
     hasSeenSecretFile = true
     return secret
   } finally {
@@ -599,35 +823,37 @@ export async function getSigningSecret(): Promise<string> {
  */
 export async function setSigningSecret(secret: string): Promise<void> {
   requireStoredSecret(secret)
-  await ensureSecretsDir()
-  const candidate = secretCandidatePath()
-  const handle = await fs.open(candidate, 'wx', 0o600)
-  let published = false
-  try {
+  await withKeyMutationLock(async () => {
+    await ensureSecretsDir()
+    const candidate = secretCandidatePath()
+    const handle = await fs.open(candidate, 'wx', 0o600)
+    let published = false
     try {
-      await handle.writeFile(secret)
-      await handle.sync()
-    } catch (error) {
       try {
-        await handle.close()
-      } catch (closeError) {
-        warnSecretCleanup(candidate, 'close', closeError)
-      }
-      throw error
-    }
-    await handle.close()
-    await fs.rename(candidate, SECRET_FILE)
-    published = true
-    hasSeenSecretFile = true
-  } finally {
-    if (!published) {
-      try {
-        await fs.unlink(candidate)
+        await handle.writeFile(secret)
+        await handle.sync()
       } catch (error) {
-        warnSecretCleanup(candidate, 'remove', error)
+        try {
+          await handle.close()
+        } catch (closeError) {
+          warnSecretCleanup(candidate, 'close', closeError)
+        }
+        throw error
+      }
+      await handle.close()
+      await fs.rename(candidate, SECRET_FILE)
+      published = true
+      hasSeenSecretFile = true
+    } finally {
+      if (!published) {
+        try {
+          await fs.unlink(candidate)
+        } catch (error) {
+          warnSecretCleanup(candidate, 'remove', error)
+        }
       }
     }
-  }
+  })
 }
 
 // =============================================================================
@@ -646,9 +872,10 @@ export function loadKeyMetadata(): ApiKeyMetadata[] {
   const rows = database
     .prepare('SELECT * FROM api_keys ORDER BY created_at DESC')
     .all() as unknown as KeyRow[]
-  return rows.map((row) => {
+  return rows.flatMap((row) => {
     const migrated = autoEncryptRow(database, row)
-    return rowToMetadata(migrated)
+    const metadata = rowToMetadata(migrated)
+    return metadata === undefined ? [] : [metadata]
   })
 }
 
@@ -669,7 +896,7 @@ export function addKeyMetadata(metadata: ApiKeyMetadata): void {
   const insert = database.prepare(`
     INSERT INTO api_keys
     (id, name, permissions, original_permissions, created_at, expires_at, revoked, key_prefix, encrypted)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   const encrypted = encryptRow(
@@ -686,7 +913,8 @@ export function addKeyMetadata(metadata: ApiKeyMetadata): void {
     metadata.createdAt.getTime(),
     metadata.expiresAt ? metadata.expiresAt.getTime() : null,
     metadata.revoked ? 1 : 0,
-    encrypted.keyPrefix
+    encrypted.keyPrefix,
+    ENCRYPTION_DATABASE_KEY
   )
 }
 
@@ -890,9 +1118,9 @@ export function isKeyRevoked(keyId: string): boolean {
  */
 interface KeyPolicyRow {
   key_id: string
-  policy: string // JSON document, encrypted when `encrypted` is 1
+  policy: string // JSON document, plaintext or encrypted per generation marker
   updated_at: number // Unix timestamp in milliseconds
-  encrypted: number // 0 or 1
+  encrypted: number // ENCRYPTION_* generation marker
 }
 
 /**
@@ -919,8 +1147,8 @@ export class KeyPolicyError extends Error {
  * Store (or replace) the governance policy attached to an API key.
  *
  * The policy is validated before it is written, so an invalid document can
- * never reach the database, and is encrypted at rest with the same derived key
- * as the rest of the key metadata.
+ * never reach the database, and is encrypted at rest with the stable database
+ * key shared by the rest of the key metadata.
  *
  * @param keyId - The key id (`ApiKeyPayload.sub`) the policy belongs to.
  * @param policy - The governance policy document to attach.
@@ -945,10 +1173,10 @@ export function setKeyPolicy(
   database
     .prepare(
       `INSERT INTO api_key_policies (key_id, policy, updated_at, encrypted)
-       VALUES (?, ?, ?, 1)
-       ON CONFLICT(key_id) DO UPDATE SET policy = excluded.policy, updated_at = excluded.updated_at, encrypted = 1`
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(key_id) DO UPDATE SET policy = excluded.policy, updated_at = excluded.updated_at, encrypted = excluded.encrypted`
     )
-    .run(keyId, encrypted, updatedAt.getTime())
+    .run(keyId, encrypted, updatedAt.getTime(), ENCRYPTION_DATABASE_KEY)
 }
 
 /**
@@ -973,7 +1201,16 @@ export function getKeyPolicy(keyId: string): GovernancePolicy | undefined {
 
   let document: string
   try {
-    document = row.encrypted === 1 ? decrypt(row.policy, getEncryptionKey()) : row.policy
+    if (row.encrypted === ENCRYPTION_SIGNING_DERIVED) {
+      throw new Error('the legacy signing-derived key is no longer available')
+    }
+    if (row.encrypted === ENCRYPTION_DATABASE_KEY) {
+      document = decrypt(row.policy, getEncryptionKey())
+    } else if (row.encrypted === ENCRYPTION_PLAINTEXT) {
+      document = row.policy
+    } else {
+      throw new Error(`unknown encryption marker ${String(row.encrypted)}`)
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     throw new KeyPolicyError(keyId, `could not be decrypted: ${message}`)
