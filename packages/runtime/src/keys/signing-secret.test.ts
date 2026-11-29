@@ -10,6 +10,8 @@ const faults = vi.hoisted(() => ({
   operation: '' as string,
   error: new Error('injected failure'),
   failCleanup: false,
+  failGenerate: false,
+  closeCount: 0,
 }))
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
@@ -24,18 +26,17 @@ vi.mock('node:fs/promises', async (original) => {
     open: async (...args: Parameters<typeof actual.open>) => {
       if (faults.operation === 'open') throw faults.error
       const handle = await actual.open(...args)
+      const close = handle.close.bind(handle)
+      handle.close = async () => {
+        faults.closeCount += 1
+        await close()
+        if (faults.operation === 'close') throw faults.error
+      }
       if (faults.failWrite) {
         handle.writeFile = () => Promise.reject(new Error('injected write failure'))
       }
       if (faults.operation === 'write') handle.writeFile = () => Promise.reject(faults.error)
       if (faults.operation === 'sync') handle.sync = () => Promise.reject(faults.error)
-      if (faults.operation === 'close') {
-        const close = handle.close.bind(handle)
-        handle.close = async () => {
-          await close()
-          throw faults.error
-        }
-      }
       return handle
     },
     rename: async (...args: Parameters<typeof actual.rename>) => {
@@ -46,6 +47,16 @@ vi.mock('node:fs/promises', async (original) => {
       if (faults.failCleanup) throw new Error('injected cleanup failure')
       return actual.unlink(...args)
     },
+  }
+})
+vi.mock('node:crypto', async (original) => {
+  const actual = await original<typeof import('node:crypto')>()
+  return {
+    ...actual,
+    randomBytes: ((size: number) => {
+      if (faults.failGenerate && size === 32) throw faults.error
+      return actual.randomBytes(size)
+    }) as typeof actual.randomBytes,
   }
 })
 vi.mock('node:fs', async (original) => {
@@ -73,6 +84,8 @@ describe('signing secret publication', () => {
     faults.failWrite = false
     faults.operation = ''
     faults.failCleanup = false
+    faults.failGenerate = false
+    faults.closeCount = 0
     vi.resetModules()
   })
   afterEach(() => {
@@ -125,6 +138,15 @@ describe('signing secret publication', () => {
     }
     expect(failure).toBeInstanceOf(Error)
     expect((failure as Error).message).toBe('injected write failure')
+    expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual([])
+  })
+  it('regression: failed secret generation closes and removes its candidate file', async () => {
+    faults.failGenerate = true
+    const storage = await import('./storage.js')
+
+    await expect(storage.getSigningSecret()).rejects.toBe(faults.error)
+
+    expect(faults.closeCount).toBe(1)
     expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual([])
   })
   it('refuses a blank replacement without changing the stored secret', async () => {

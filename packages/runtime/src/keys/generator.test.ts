@@ -14,6 +14,7 @@ import {
 } from './generator.js'
 import { PermissionExpansionError, PermissionParseError } from '@macts/core'
 import type { PermissionsSection } from '@macts/core'
+import * as jose from 'jose'
 import * as storage from './storage.js'
 
 // Mock storage module
@@ -23,6 +24,7 @@ vi.mock('./storage.js', async () => {
     ...actual,
     getSigningSecret: vi.fn().mockResolvedValue('test-secret-key-for-testing'),
     addKeyMetadata: vi.fn().mockResolvedValue(undefined),
+    deleteKeyMetadata: vi.fn().mockReturnValue(true),
     generateKeyId: vi.fn().mockReturnValue('key_test123'),
   }
 })
@@ -162,6 +164,34 @@ describe('createApiKey', () => {
     }) as unknown
     expect(storage.addKeyMetadata).toHaveBeenCalledWith(expected)
     expect(result.metadata).toEqual(expected)
+  })
+
+  it('regression: secret rotation between signing and storage returns a valid token without an orphan record', async () => {
+    const oldSecret = 'old-test-secret'
+    const newSecret = 'new-test-secret'
+    let currentSecret = oldSecret
+    const stored = new Set<string>()
+    vi.mocked(storage.getSigningSecret).mockImplementation(() => Promise.resolve(currentSecret))
+    vi.mocked(storage.addKeyMetadata).mockImplementation((metadata) => {
+      stored.add(metadata.id)
+      currentSecret = newSecret
+    })
+    vi.mocked(storage.deleteKeyMetadata).mockImplementation((keyId) => stored.delete(keyId))
+
+    const result = await createApiKey({
+      name: 'Rotation-safe key',
+      permissions: ['calendar:events:list'],
+    })
+
+    await expect(
+      jose.jwtVerify(result.token.slice('macts_sk_'.length), new TextEncoder().encode(newSecret), {
+        issuer: 'macts',
+      })
+    ).resolves.toBeDefined()
+    expect(storage.deleteKeyMetadata).toHaveBeenCalledOnce()
+    expect(storage.deleteKeyMetadata).toHaveBeenCalledWith('key_test123')
+    expect(storage.addKeyMetadata).toHaveBeenCalledTimes(2)
+    expect(stored).toEqual(new Set(['key_test123']))
   })
 
   describe('without permissions section', () => {

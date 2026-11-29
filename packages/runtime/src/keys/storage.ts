@@ -534,9 +534,9 @@ async function createSecret(): Promise<string> {
   if (hasSeenSecretFile) return refreshSigningSecret()
   const candidate = secretCandidatePath()
   const handle = await fs.open(candidate, 'wx', 0o600)
-  const generated = generateSecret()
   try {
     try {
+      const generated = generateSecret()
       await handle.writeFile(generated)
       await handle.sync()
     } catch (error) {
