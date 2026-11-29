@@ -10,6 +10,8 @@ const faults = vi.hoisted(() => ({
   operation: '' as string,
   error: new Error('injected failure'),
   failCleanup: false,
+  failGenerate: false,
+  closeCount: 0,
 }))
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
@@ -24,18 +26,17 @@ vi.mock('node:fs/promises', async (original) => {
     open: async (...args: Parameters<typeof actual.open>) => {
       if (faults.operation === 'open') throw faults.error
       const handle = await actual.open(...args)
+      const close = handle.close.bind(handle)
+      handle.close = async () => {
+        faults.closeCount += 1
+        await close()
+        if (faults.operation === 'close') throw faults.error
+      }
       if (faults.failWrite) {
         handle.writeFile = () => Promise.reject(new Error('injected write failure'))
       }
       if (faults.operation === 'write') handle.writeFile = () => Promise.reject(faults.error)
       if (faults.operation === 'sync') handle.sync = () => Promise.reject(faults.error)
-      if (faults.operation === 'close') {
-        const close = handle.close.bind(handle)
-        handle.close = async () => {
-          await close()
-          throw faults.error
-        }
-      }
       return handle
     },
     rename: async (...args: Parameters<typeof actual.rename>) => {
@@ -48,6 +49,16 @@ vi.mock('node:fs/promises', async (original) => {
     },
   }
 })
+vi.mock('node:crypto', async (original) => {
+  const actual = await original<typeof import('node:crypto')>()
+  return {
+    ...actual,
+    randomBytes: ((size: number) => {
+      if (faults.failGenerate && size === 32) throw faults.error
+      return actual.randomBytes(size)
+    }) as typeof actual.randomBytes,
+  }
+})
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof import('node:fs')>()
   return {
@@ -55,6 +66,10 @@ vi.mock('node:fs', async (original) => {
     linkSync: (source: string, target: string) => {
       if (faults.lose) actual.writeFileSync(target, 'winner-secret', { mode: 0o600 })
       actual.linkSync(source, target)
+    },
+    renameSync: (...args: Parameters<typeof actual.renameSync>) => {
+      if (faults.operation === 'rename') throw faults.error
+      actual.renameSync(...args)
     },
   }
 })
@@ -73,6 +88,8 @@ describe('signing secret publication', () => {
     faults.failWrite = false
     faults.operation = ''
     faults.failCleanup = false
+    faults.failGenerate = false
+    faults.closeCount = 0
     vi.resetModules()
   })
   afterEach(() => {
@@ -96,22 +113,21 @@ describe('signing secret publication', () => {
     await expect(storage.getSigningSecret()).rejects.toThrow(/empty/i)
     expect(fs.readFileSync(path.join(dir, 'api-key-secret'), 'utf8')).toBe(contents)
   })
-  it('refuses an empty secret when metadata encryption is used first', async () => {
+  it('keeps metadata encryption independent from an empty signing secret', async () => {
     const dir = path.join(home, 'secrets')
     fs.mkdirSync(dir)
     fs.writeFileSync(path.join(dir, 'api-key-secret'), '  ')
     const storage = await import('./storage.js')
-    expect(() => {
-      storage.addKeyMetadata({
-        id: 'key_test',
-        name: 'test',
-        permissions: [],
-        originalPermissions: [],
-        createdAt: new Date('2024-01-01T00:00:00Z'),
-        revoked: false,
-        keyPrefix: 'test',
-      })
-    }).toThrow(/empty/i)
+    storage.addKeyMetadata({
+      id: 'key_test',
+      name: 'test',
+      permissions: [],
+      originalPermissions: [],
+      createdAt: new Date('2024-01-01T00:00:00Z'),
+      revoked: false,
+      keyPrefix: 'test',
+    })
+    expect(storage.getKeyMetadata('key_test')?.name).toBe('test')
     storage.closeKeyStore()
   })
   it('removes the temporary file when writing fails', async () => {
@@ -125,6 +141,15 @@ describe('signing secret publication', () => {
     }
     expect(failure).toBeInstanceOf(Error)
     expect((failure as Error).message).toBe('injected write failure')
+    expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual([])
+  })
+  it('regression: failed secret generation closes and removes its candidate file', async () => {
+    faults.failGenerate = true
+    const storage = await import('./storage.js')
+
+    await expect(storage.getSigningSecret()).rejects.toBe(faults.error)
+
+    expect(faults.closeCount).toBe(1)
     expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual([])
   })
   it('refuses a blank replacement without changing the stored secret', async () => {
@@ -170,7 +195,9 @@ describe('signing secret publication', () => {
       expect(fs.readFileSync(path.join(home, 'secrets', 'api-key-secret'), 'utf8') === before).toBe(
         true
       )
-      expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual(['api-key-secret'])
+      expect(fs.readdirSync(path.join(home, 'secrets')).sort()).toEqual(
+        operation === 'rename' ? ['api-key-database-key', 'api-key-secret'] : ['api-key-secret']
+      )
     }
   )
   it('warns when candidate cleanup is refused without masking the operation error', async () => {
@@ -218,7 +245,7 @@ describe('signing secret publication', () => {
     expect(fs.existsSync(path.join(home, 'secrets', 'api-key-secret'))).toBe(false)
   })
   it.each(['removed', 'blank'])(
-    'fails closed in metadata encryption when a cached file is %s',
+    'keeps metadata encryption usable when the signing-secret file is %s',
     async (state) => {
       const storage = await import('./storage.js')
       const policy = {
@@ -227,13 +254,13 @@ describe('signing secret publication', () => {
         apps: [],
         tags: [],
       }
+      await storage.getSigningSecret()
       storage.setKeyPolicy('probe', policy)
       const file = path.join(home, 'secrets', 'api-key-secret')
       if (state === 'removed') fs.unlinkSync(file)
       else fs.writeFileSync(file, ' ')
-      expect(() => {
-        storage.setKeyPolicy('probe', policy)
-      }).toThrow()
+      storage.setKeyPolicy('probe', policy)
+      expect(storage.getKeyPolicy('probe')).toEqual(policy)
       storage.closeKeyStore()
     }
   )

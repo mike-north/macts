@@ -86,7 +86,10 @@ it('adopts the current file after observing different bytes and changing back', 
     ).toBe(true)
     expect(fs.statSync(file).ino).toBe(identity)
     expect(fs.readFileSync(file, 'utf8')).toBe(candidate)
-    expect(fs.readdirSync(path.dirname(file))).toEqual(['api-key-secret'])
+    expect(fs.readdirSync(path.dirname(file)).sort()).toEqual([
+      'api-key-database-key',
+      'api-key-secret',
+    ])
   } finally {
     resume()
     storage.closeKeyStore()
@@ -114,7 +117,7 @@ afterEach(() => {
 })
 
 it.each(['read', 'write'])(
-  'does not create after metadata observes a secret during %s',
+  'keeps metadata independent from signing-secret bootstrap during %s',
   async (phase) => {
     const file = path.join(home, 'secrets', 'api-key-secret')
     if (phase === 'read') {
@@ -141,14 +144,14 @@ it.each(['read', 'write'])(
         apps: [],
         tags: [],
       })
-      fs.unlinkSync(file)
+      if (phase === 'read') {
+        fs.unlinkSync(file)
+      } else {
+        expect(fs.existsSync(file)).toBe(false)
+      }
       resume()
-      const rejected = await pending.then(
-        () => false,
-        () => true
-      )
-      expect(rejected).toBe(true)
-      expect(fs.existsSync(file)).toBe(false)
+      expect(await pending).not.toBe('')
+      expect(fs.existsSync(file)).toBe(true)
     } finally {
       resume()
       storage.closeKeyStore()

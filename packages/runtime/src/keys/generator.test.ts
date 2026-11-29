@@ -19,11 +19,17 @@ import * as storage from './storage.js'
 // Mock storage module
 vi.mock('./storage.js', async () => {
   const actual = await vi.importActual<typeof storage>('./storage.js')
+  const getSigningSecret = vi
+    .fn<() => Promise<string>>()
+    .mockResolvedValue('test-secret-key-for-testing')
   return {
     ...actual,
-    getSigningSecret: vi.fn().mockResolvedValue('test-secret-key-for-testing'),
+    getSigningSecret,
     addKeyMetadata: vi.fn().mockResolvedValue(undefined),
     generateKeyId: vi.fn().mockReturnValue('key_test123'),
+    withKeyIssuanceLock: vi.fn(async <T>(work: (database: never, secret: string) => T) =>
+      work({} as never, await getSigningSecret())
+    ),
   }
 })
 
@@ -132,7 +138,8 @@ describe('createApiKey', () => {
         expect.objectContaining({
           name: 'Stored Key',
           revoked: false,
-        })
+        }),
+        expect.anything()
       )
     })
   })
@@ -160,8 +167,19 @@ describe('createApiKey', () => {
       permissions: ['calendar:events:list', 'calendar:events:get'],
       originalPermissions: ['calendar:events:read'],
     }) as unknown
-    expect(storage.addKeyMetadata).toHaveBeenCalledWith(expected)
+    expect(storage.addKeyMetadata).toHaveBeenCalledWith(expected, expect.anything())
     expect(result.metadata).toEqual(expected)
+  })
+
+  it('regression: signs and stores exactly once inside the signing mutation lock', async () => {
+    await createApiKey({
+      name: 'Rotation-safe key',
+      permissions: ['calendar:events:list'],
+    })
+
+    expect(storage.withKeyIssuanceLock).toHaveBeenCalledOnce()
+    expect(storage.getSigningSecret).toHaveBeenCalledOnce()
+    expect(storage.addKeyMetadata).toHaveBeenCalledOnce()
   })
 
   describe('without permissions section', () => {

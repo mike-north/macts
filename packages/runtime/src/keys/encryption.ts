@@ -1,8 +1,9 @@
 /**
  * Encryption utilities for API key data at rest.
  *
- * Uses AES-256-GCM for authenticated encryption, with keys derived
- * from the signing secret via HKDF.
+ * Uses AES-256-GCM for authenticated encryption. Current stores use a random,
+ * persistent database key; signing-secret derivation remains only for reading
+ * and migrating databases written by older releases.
  *
  * @packageDocumentation
  */
@@ -21,12 +22,17 @@ const HKDF_INFO = 'macts-api-key-encryption'
 /** HKDF salt (fixed, non-secret — provides domain separation) */
 const HKDF_SALT = Buffer.from('macts-encryption-salt-v1', 'utf-8')
 
+/** Generate an independent 256-bit key for database encryption. */
+export function generateEncryptionKey(): Buffer {
+  return crypto.randomBytes(32)
+}
+
 /**
- * Derive a 256-bit encryption key from the signing secret using HKDF.
+ * Derive the legacy 256-bit encryption key from a signing secret using HKDF.
  *
- * HKDF (HMAC-based Key Derivation Function) is used to derive a separate
- * encryption key from the signing secret, ensuring key separation between
- * JWT signing and data encryption.
+ * Metadata written before the store had its own database key was encrypted
+ * with this key. It is kept only so that ciphertext can be read and
+ * re-encrypted under the database key; new data never uses it.
  *
  * @param signingSecret - The signing secret to derive from
  * @returns 32-byte derived key
@@ -44,7 +50,7 @@ export function deriveEncryptionKey(signingSecret: string): Buffer {
  * - ciphertext: variable length
  *
  * @param plaintext - The string to encrypt
- * @param key - 32-byte encryption key (from deriveEncryptionKey)
+ * @param key - Independent 32-byte database encryption key
  * @returns Base64-encoded encrypted payload
  */
 export function encrypt(plaintext: string, key: Buffer): string {

@@ -1,4 +1,4 @@
-/** Independent processes must share one complete secret and interoperable keys. */
+/** Independent processes must share complete signing and database secrets. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import {
@@ -37,7 +37,7 @@ describe('concurrent signing secret creation (issue #345)', () => {
     rmSync(work, { recursive: true, force: true })
   })
   it(
-    'publishes one secret and permits every process to read every key',
+    'regression: publishes one signing secret and database key for every process',
     async () => {
       const script = join(work, 'child.mjs')
       writeFileSync(
@@ -52,6 +52,7 @@ while (!existsSync(dir + '/go')) await new Promise(r => setTimeout(r, 2))
 const secret = await getSigningSecret()
 const hash = createHash('sha256').update(secret).digest('hex')
 const { token } = await createApiKey({ name: id, permissions: ['calendar:events:list'] })
+const databaseHash = createHash('sha256').update(readFileSync(dir + '/home/secrets/api-key-database-key', 'utf8').trim()).digest('hex')
 writeFileSync(dir + '/pending-' + id, token)
 renameSync(dir + '/pending-' + id, dir + '/key-' + id)
 while (!existsSync(dir + '/verify')) await new Promise(r => setTimeout(r, 2))
@@ -60,7 +61,7 @@ const valid = await Promise.all(tokens.map(async token => (await validateApiKey(
 let count = -1
 try { count = loadKeyMetadata().length } catch { /* An unreadable row is a failed interoperability check. */ }
 closeKeyStore()
-process.stdout.write(JSON.stringify({ hash, valid, count }))
+process.stdout.write(JSON.stringify({ hash, databaseHash, valid, count }))
 `
       )
       const mismatchedRounds: number[] = []
@@ -95,7 +96,13 @@ process.stdout.write(JSON.stringify({ hash, valid, count }))
           const results = await runTestChildGroup(children)
           completed = true
           const reports = results.map(
-            (stdout) => JSON.parse(stdout) as { hash: string; valid: boolean[]; count: number }
+            (stdout) =>
+              JSON.parse(stdout) as {
+                hash: string
+                databaseHash: string
+                valid: boolean[]
+                count: number
+              }
           )
           const secretFile = join(dir, 'home', 'secrets', 'api-key-secret')
           expect(existsSync(secretFile)).toBe(true)
@@ -104,6 +111,14 @@ process.stdout.write(JSON.stringify({ hash, valid, count }))
             .digest('hex')
           if (reports.some((r) => r.hash !== diskHash)) mismatchedRounds.push(round)
           expect(statSync(secretFile).mode & 0o777).toBe(0o600)
+          const databaseKeyFile = join(dir, 'home', 'secrets', 'api-key-database-key')
+          const databaseHash = createHash('sha256')
+            .update(readFileSync(databaseKeyFile, 'utf8').trim())
+            .digest('hex')
+          expect(new Set(reports.map((report) => report.databaseHash))).toEqual(
+            new Set([databaseHash])
+          )
+          expect(statSync(databaseKeyFile).mode & 0o777).toBe(0o600)
           for (const report of reports) {
             if (report.valid.some((valid) => !valid) || report.count !== processes)
               invalidRounds.push(round)

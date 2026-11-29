@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import * as jose from 'jose'
+import { createHmac } from 'node:crypto'
 import type { ApiKeyPayload, ApiKeyMetadata, PermissionsSection } from '@macts/core'
 import {
   expandPermissions,
@@ -20,10 +20,19 @@ import {
 } from '@macts/core'
 import type { CreateApiKeyOptions, CreateApiKeyResult } from './types.js'
 import { calculateExpiration } from './types.js'
-import { getSigningSecret, addKeyMetadata, generateKeyId } from './storage.js'
+import { addKeyMetadata, generateKeyId, withKeyIssuanceLock } from './storage.js'
 
 /** API key prefix for identification */
 const KEY_PREFIX = 'macts_sk_'
+
+/** Create the compact HS256 JWS synchronously while SQLite's writer lock is held. */
+function signHs256(payload: ApiKeyPayload, secret: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const signingInput = `${header}.${body}`
+  const signature = createHmac('sha256', secret).update(signingInput).digest('base64url')
+  return `${signingInput}.${signature}`
+}
 
 /**
  * Error thrown when a coarse permission is requested without a manifest to
@@ -199,37 +208,30 @@ export async function createApiKey(
     payload.exp = exp
   }
 
-  // Sign the token
-  const secret = await getSigningSecret()
-  const secretKey = new TextEncoder().encode(secret)
+  // Issuance and signing-secret replacement take the same SQLite writer lock
+  // across processes. Once this work commits, the returned token and its record
+  // describe one signing generation; a later rotation may invalidate it normally.
+  return withKeyIssuanceLock((database, secret) => {
+    const token = signHs256(payload, secret)
 
-  const token = await new jose.SignJWT(payload as unknown as jose.JWTPayload)
-    .setProtectedHeader({ alg: 'HS256' })
-    .sign(secretKey)
+    const metadata: ApiKeyMetadata = {
+      id: keyId,
+      name,
+      permissions: expandedPermissions,
+      originalPermissions: requestedPermissions,
+      createdAt: new Date(now * 1000),
+      expiresAt,
+      revoked: false,
+      keyPrefix: token.slice(0, 8),
+    }
 
-  // Add prefix for easy identification
-  const prefixedToken = KEY_PREFIX + token
-
-  // Create metadata for storage
-  const metadata: ApiKeyMetadata = {
-    id: keyId,
-    name,
-    permissions: expandedPermissions,
-    originalPermissions: requestedPermissions,
-    createdAt: new Date(now * 1000),
-    expiresAt,
-    revoked: false,
-    keyPrefix: token.slice(0, 8),
-  }
-
-  // Store metadata
-  addKeyMetadata(metadata)
-
-  return {
-    token: prefixedToken,
-    keyId,
-    metadata,
-  }
+    addKeyMetadata(metadata, database)
+    return {
+      token: KEY_PREFIX + token,
+      keyId,
+      metadata,
+    }
+  })
 }
 
 /**

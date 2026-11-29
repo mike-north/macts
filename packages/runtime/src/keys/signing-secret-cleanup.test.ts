@@ -53,7 +53,7 @@ vi.mock('node:fs', async (original) => {
   }
 })
 
-describe.each(['async', 'sync'] as const)('%s secret cleanup', (mode) => {
+describe.each(['async', 'sync'] as const)('%s key cleanup', (mode) => {
   let home: string
   let previousHome: string | undefined
   let previousSecret: string | undefined
@@ -84,7 +84,7 @@ describe.each(['async', 'sync'] as const)('%s secret cleanup', (mode) => {
     fs.rmSync(home, { recursive: true, force: true })
   })
 
-  /** Exercise the synchronous encryption entry point or the async secret accessor. */
+  /** Exercise the synchronous database-key entry point or async signing-secret accessor. */
   async function useSecret(): Promise<string> {
     if (mode === 'async') {
       return storage.getSigningSecret()
@@ -104,9 +104,10 @@ describe.each(['async', 'sync'] as const)('%s secret cleanup', (mode) => {
 
   /** Warnings identify the actual candidate and the failed cleanup operation. */
   function expectWarning(error: Error): void {
+    const candidatePrefix = mode === 'sync' ? '.api-key-database-key-' : '.api-key-secret-'
     const candidates = fs
       .readdirSync(path.join(home, 'secrets'))
-      .filter((name) => name.startsWith('.api-key-secret-'))
+      .filter((name) => name.startsWith(candidatePrefix))
     expect(candidates).toHaveLength(1)
     const diagnostic = warn.mock.calls.map((args) => String(args[0])).join('\n')
     expect(diagnostic).toContain(path.join(home, 'secrets', candidates[0] ?? ''))
@@ -119,7 +120,7 @@ describe.each(['async', 'sync'] as const)('%s secret cleanup', (mode) => {
     expect(warn).toHaveBeenCalled()
     expect(String(warn.mock.calls[0]?.[0])).toContain(faults.closeError.message)
     expect(String(warn.mock.calls[0]?.[0])).toContain(
-      path.join(home, 'secrets', '.api-key-secret-')
+      path.join(home, 'secrets', mode === 'sync' ? '.api-key-database-key-' : '.api-key-secret-')
     )
     expect(fs.readdirSync(path.join(home, 'secrets'))).toEqual([])
   })

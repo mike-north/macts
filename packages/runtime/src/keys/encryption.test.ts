@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { deriveEncryptionKey, encrypt, decrypt } from './encryption.js'
+import { deriveEncryptionKey, generateEncryptionKey, encrypt, decrypt } from './encryption.js'
 
 describe('encryption', () => {
   const testSecret = 'test-signing-secret-for-encryption'
   const testKey = deriveEncryptionKey(testSecret)
+
+  it('generates independent 32-byte database keys', () => {
+    const first = generateEncryptionKey()
+    const second = generateEncryptionKey()
+    expect(first).toHaveLength(32)
+    expect(second).toHaveLength(32)
+    expect(first.equals(second)).toBe(false)
+  })
 
   describe('deriveEncryptionKey', () => {
     it('should derive a 32-byte key', () => {

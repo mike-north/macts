@@ -70,17 +70,6 @@ if (role === 'replace') {
 const m = await import(${JSON.stringify(entry)})
 if (role === 'replace') await m.setSigningSecret(${JSON.stringify(newSecret)})
 else if (role === 'async') process.stdout.write(createHash('sha256').update(await m.getSigningSecret()).digest('hex'))
-else if (role === 'sync' || role === 'sync-new') {
-  const { DatabaseSync } = await import('node:sqlite')
-  m.setKeyPolicy('probe', { version: '1', defaultDisposition: 'forbidden', apps: [], tags: [] })
-  m.closeKeyStore()
-  const db = new DatabaseSync(dir + '/home/api-keys.db')
-  const blob = db.prepare('SELECT policy FROM api_key_policies WHERE key_id = ?').get('probe').policy
-  db.close()
-  let matched = false
-  try { m.decrypt(blob, m.deriveEncryptionKey(role === 'sync' ? ${JSON.stringify(oldSecret)} : ${JSON.stringify(newSecret)})); matched = true } catch {}
-  process.stdout.write(String(matched))
-}
 `
       )
       const replacing = child(script, work, 'replace')
@@ -89,12 +78,12 @@ else if (role === 'sync' || role === 'sync-new') {
       let failure: unknown
       try {
         await Promise.race([waitFor(join(work, 'paused')), replacementFailure])
-        readers = [child(script, work, 'async'), child(script, work, 'sync')]
+        readers = [child(script, work, 'async')]
         const results = await Promise.race([
           runTestChildGroup(readers),
           rejectOnTestChildFailure([replacing, ...readers]),
         ])
-        expect(results).toEqual([hash(oldSecret), 'true'])
+        expect(results).toEqual([hash(oldSecret)])
       } catch (error) {
         failure = error
       } finally {
@@ -107,19 +96,16 @@ else if (role === 'sync' || role === 'sync-new') {
       }
       if (failure instanceof Error) throw failure
       if (failure !== undefined) throw new Error('Child operation failed', { cause: failure })
-      const results = await runTestChildGroup([
-        child(script, work, 'async'),
-        child(script, work, 'sync-new'),
-      ])
-      expect(results).toEqual([hash(newSecret), 'true'])
+      const results = await runTestChildGroup([child(script, work, 'async')])
+      expect(results).toEqual([hash(newSecret)])
       expect(statSync(join(home, 'api-key-secret')).mode & 0o777).toBe(0o600)
     },
     PROCESS_UAT_TIMEOUT_MS
   )
 
-  it.each(['async', 'sync'])(
-    'refreshes a running process on its next %s operation',
-    async (kind) => {
+  it(
+    'refreshes a running process on its next async signing-secret operation',
+    async () => {
       const home = join(work, 'home', 'secrets')
       mkdirSync(home, { recursive: true })
       writeFileSync(join(home, 'api-key-secret'), oldSecret)
@@ -129,31 +115,18 @@ else if (role === 'sync' || role === 'sync-new') {
         `
 import { existsSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
 import * as m from ${JSON.stringify(entry)}
 const [dir, role] = process.argv.slice(2)
 if (role === 'replace') await m.setSigningSecret(${JSON.stringify(newSecret)})
 else {
-  const policy = { version: '1', defaultDisposition: 'forbidden', apps: [], tags: [] }
-  if (role === 'async') await m.getSigningSecret()
-  else m.setKeyPolicy('probe', policy)
+  await m.getSigningSecret()
   writeFileSync(dir + '/ready', '')
   while (!existsSync(dir + '/go')) await new Promise(r => setTimeout(r, 2))
-  if (role === 'async') process.stdout.write(createHash('sha256').update(await m.getSigningSecret()).digest('hex'))
-  else {
-    m.setKeyPolicy('probe', policy)
-    m.closeKeyStore()
-    const db = new DatabaseSync(dir + '/home/api-keys.db')
-    const blob = db.prepare('SELECT policy FROM api_key_policies WHERE key_id = ?').get('probe').policy
-    db.close()
-    let matched = false
-    try { m.decrypt(blob, m.deriveEncryptionKey(${JSON.stringify(newSecret)})); matched = true } catch {}
-    process.stdout.write(String(matched))
-  }
+  process.stdout.write(createHash('sha256').update(await m.getSigningSecret()).digest('hex'))
 }
 `
       )
-      const reader = child(script, work, kind)
+      const reader = child(script, work, 'async')
       const readerFailure = rejectOnTestChildFailure([reader])
       let replacing: Promise<string> | undefined
       let failure: unknown
@@ -173,7 +146,7 @@ else {
       }
       if (failure instanceof Error) throw failure
       if (failure !== undefined) throw new Error('Child operation failed', { cause: failure })
-      expect(await reader).toBe(kind === 'async' ? hash(newSecret) : 'true')
+      expect(await reader).toBe(hash(newSecret))
     },
     PROCESS_UAT_TIMEOUT_MS
   )

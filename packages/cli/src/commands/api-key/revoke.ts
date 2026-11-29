@@ -1,5 +1,5 @@
 import { Command, Option } from 'clipanion'
-import { revokeKey, getKeyMetadata, extractKeyIdFromToken } from '@macts/runtime'
+import { revokeKey, getKeyRecordStatus, extractKeyIdFromToken } from '@macts/runtime'
 import { createFormatter } from '../../output/index.js'
 
 /**
@@ -43,14 +43,16 @@ export class ApiKeyRevokeCommand extends Command {
         keyId = this.keyOrToken
       }
 
-      // Check if key exists
-      const metadata = getKeyMetadata(keyId)
-      if (!metadata) {
+      // Status is intentionally independent of encrypted metadata. A retained
+      // legacy row may be unreadable until its original signing secret is
+      // available, but operators must still be able to revoke it by id.
+      const status = getKeyRecordStatus(keyId)
+      if (status === 'missing') {
         this.context.stderr.write(formatter.formatError(`Key not found: ${keyId}`) + '\n')
         return 1
       }
 
-      if (metadata.revoked) {
+      if (status === 'revoked') {
         this.context.stderr.write(formatter.formatError('Key is already revoked') + '\n')
         return 1
       }
@@ -67,13 +69,10 @@ export class ApiKeyRevokeCommand extends Command {
           formatter.format({
             success: true,
             keyId,
-            name: metadata.name,
           }) + '\n'
         )
       } else {
-        this.context.stdout.write(
-          formatter.formatSuccess(`Revoked key "${metadata.name}" (${keyId})`) + '\n'
-        )
+        this.context.stdout.write(formatter.formatSuccess(`Revoked key ${keyId}`) + '\n')
       }
 
       return 0

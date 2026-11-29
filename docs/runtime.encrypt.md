@@ -52,7 +52,7 @@ Buffer
 
 </td><td>
 
-32-byte encryption key (from deriveEncryptionKey)
+Independent 32-byte database encryption key
 
 </td></tr>
 </tbody></table>

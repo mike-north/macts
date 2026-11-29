@@ -73,12 +73,15 @@ describe('opening the key store', () => {
     const statements = (execSpy?.mock.calls ?? []).map(([sql]) => sql)
     const walAt = statements.findIndex((sql) => sql.includes('journal_mode'))
     expect(walAt).toBeGreaterThanOrEqual(0)
-    expect(retryRanges).toHaveLength(1)
-    // The WAL switch ran inside the retry, and was the only statement it ran.
-    expect(retryRanges[0]).toEqual({ from: walAt, to: walAt + 1 })
-    expect(retryCalls).toHaveLength(1)
+    // The WAL switch ran inside its own retry. Schema migration also uses the
+    // shared retry helper because its immediate transaction takes a write lock.
+    const walRetry = retryRanges.findIndex(
+      (range) => range.from === walAt && range.to === walAt + 1
+    )
+    expect(walRetry).toBeGreaterThanOrEqual(0)
+    expect(retryCalls).toHaveLength(retryRanges.length)
     // The deadline is the 5000 ms busy timeout from a moment during the open.
-    const deadline = retryCalls[0]?.deadline ?? 0
+    const deadline = retryCalls[walRetry]?.deadline ?? 0
     expect(deadline).toBeGreaterThanOrEqual(before + 5000)
     expect(deadline).toBeLessThanOrEqual(after + 5000)
   })
@@ -89,5 +92,20 @@ describe('opening the key store', () => {
     const statements = (execSpy?.mock.calls ?? []).map(([sql]) => sql)
     expect(statements[0]).toContain('busy_timeout')
     expect(statements.length).toBeGreaterThan(1)
+  })
+
+  it('regression: reopening an already-current store with no retained rows takes no writer lock', async () => {
+    storage.loadKeyMetadata()
+    storage.closeKeyStore()
+    execSpy?.mock.calls.splice(0)
+    retryRanges.length = 0
+    retryCalls.length = 0
+    vi.resetModules()
+    storage = await import('./storage.js')
+
+    expect(storage.getKeyPolicy('key_without_policy')).toBeUndefined()
+
+    const statements = (execSpy?.mock.calls ?? []).map(([sql]) => sql)
+    expect(statements.some((sql) => sql.includes('BEGIN IMMEDIATE'))).toBe(false)
   })
 })
