@@ -202,7 +202,7 @@ export async function createApiKey(
   // Issuance and signing-secret replacement take the same SQLite writer lock
   // across processes. Once this work commits, the returned token and its record
   // describe one signing generation; a later rotation may invalidate it normally.
-  return withKeyMutationLock(async () => {
+  return withKeyMutationLock(async (database) => {
     const secret = await getSigningSecret()
     const secretKey = new TextEncoder().encode(secret)
     const token = await new jose.SignJWT(payload as unknown as jose.JWTPayload)
@@ -220,7 +220,7 @@ export async function createApiKey(
       keyPrefix: token.slice(0, 8),
     }
 
-    addKeyMetadata(metadata)
+    addKeyMetadata(metadata, database)
     return {
       token: KEY_PREFIX + token,
       keyId,

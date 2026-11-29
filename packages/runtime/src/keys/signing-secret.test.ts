@@ -67,6 +67,10 @@ vi.mock('node:fs', async (original) => {
       if (faults.lose) actual.writeFileSync(target, 'winner-secret', { mode: 0o600 })
       actual.linkSync(source, target)
     },
+    renameSync: (...args: Parameters<typeof actual.renameSync>) => {
+      if (faults.operation === 'rename') throw faults.error
+      actual.renameSync(...args)
+    },
   }
 })
 
@@ -191,10 +195,9 @@ describe('signing secret publication', () => {
       expect(fs.readFileSync(path.join(home, 'secrets', 'api-key-secret'), 'utf8') === before).toBe(
         true
       )
-      expect(fs.readdirSync(path.join(home, 'secrets')).sort()).toEqual([
-        'api-key-database-key',
-        'api-key-secret',
-      ])
+      expect(fs.readdirSync(path.join(home, 'secrets')).sort()).toEqual(
+        operation === 'rename' ? ['api-key-database-key', 'api-key-secret'] : ['api-key-secret']
+      )
     }
   )
   it('warns when candidate cleanup is refused without masking the operation error', async () => {

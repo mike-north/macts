@@ -114,7 +114,7 @@ describe('storage integration', () => {
           apps: [],
           tags: [],
         })
-      }).toThrow(/database encryption key file is missing/i)
+      }).toThrow(/database encryption key is missing/i)
       expect(fs.existsSync(keyPath)).toBe(false)
     })
   })

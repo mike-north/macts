@@ -92,7 +92,7 @@ let pendingSecretCreation: Promise<string> | null = null
 let keyMutationTail: Promise<void> = Promise.resolve()
 
 /** Current schema version (bump when adding migrations) */
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 /** Row is plaintext and will be encrypted lazily with the database key. */
 const ENCRYPTION_PLAINTEXT = 0
@@ -135,132 +135,188 @@ function ensureMactsDir(): void {
   }
 }
 
-/**
- * Get or create the database connection.
- */
-function getDb(): SqliteDatabase {
-  if (db) {
-    return db
-  }
-
+/** Open and fully initialize one database connection. */
+function openDatabaseConnection(): SqliteDatabase {
   ensureMactsDir()
 
   const { DatabaseSync } = loadSqlite()
-  db = new DatabaseSync(DB_FILE)
+  const database = new DatabaseSync(DB_FILE)
 
-  // The busy timeout comes first so every later statement waits for another
-  // connection's lock instead of failing.
-  db.exec(`PRAGMA busy_timeout = ${String(BUSY_TIMEOUT_MS)}`)
+  try {
+    // The busy timeout comes first so every later statement waits for another
+    // connection's lock instead of failing.
+    database.exec(`PRAGMA busy_timeout = ${String(BUSY_TIMEOUT_MS)}`)
 
-  // WAL gives concurrent readers and a writer. The busy timeout does not cover
-  // this switch on a fresh database: when several processes open it at once,
-  // each holding a read lock and needing the exclusive one, SQLite refuses some
-  // as busy immediately rather than risk a deadlock. Retry until it succeeds or
-  // the busy timeout's worth of time has passed.
-  const database = db
-  retryWhileBusy(
-    () => {
-      database.exec('PRAGMA journal_mode = WAL')
-    },
-    { deadline: Date.now() + BUSY_TIMEOUT_MS }
-  )
-
-  // Create table if it doesn't exist
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS api_keys (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      permissions TEXT NOT NULL,
-      original_permissions TEXT NOT NULL,
-      created_at INTEGER NOT NULL,
-      expires_at INTEGER,
-      revoked INTEGER NOT NULL DEFAULT 0,
-      key_prefix TEXT NOT NULL,
-      encrypted INTEGER NOT NULL DEFAULT 0
+    // WAL gives concurrent readers and a writer. The busy timeout does not cover
+    // this switch on a fresh database: when several processes open it at once,
+    // each holding a read lock and needing the exclusive one, SQLite refuses some
+    // as busy immediately rather than risk a deadlock. Retry until it succeeds or
+    // the busy timeout's worth of time has passed.
+    retryWhileBusy(
+      () => {
+        database.exec('PRAGMA journal_mode = WAL')
+      },
+      { deadline: Date.now() + BUSY_TIMEOUT_MS }
     )
-  `)
 
-  // Create index for efficient revocation checks
-  db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_api_keys_revoked ON api_keys(id, revoked)
-  `)
+    // Create table if it doesn't exist
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS api_keys (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        permissions TEXT NOT NULL,
+        original_permissions TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        key_prefix TEXT NOT NULL,
+        encrypted INTEGER NOT NULL DEFAULT 0
+      )
+    `)
 
-  // Per-key governance policies, keyed by the key id (`ApiKeyPayload.sub`) and
-  // stored in the same database as the key metadata they belong to, so a key and
-  // its policy are always written, read, and deleted through one store.
-  //
-  // No `user_version` migration is needed: `CREATE TABLE IF NOT EXISTS` runs on
-  // every open, so a database created before per-key policies existed picks the
-  // table up the next time it is opened. A key's policy is removed with the key
-  // by {@link deleteKeyMetadata} rather than left as an orphan.
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS api_key_policies (
-      key_id TEXT PRIMARY KEY,
-      policy TEXT NOT NULL,
-      updated_at INTEGER NOT NULL,
-      encrypted INTEGER NOT NULL DEFAULT 1
-    )
-  `)
+    // Create index for efficient revocation checks
+    database.exec(`
+      CREATE INDEX IF NOT EXISTS idx_api_keys_revoked ON api_keys(id, revoked)
+    `)
 
-  // Run schema migrations
-  migrateSchema(db)
+    // Per-key governance policies, keyed by the key id (`ApiKeyPayload.sub`) and
+    // stored in the same database as the key metadata they belong to, so a key and
+    // its policy are always written, read, and deleted through one store.
+    //
+    // No `user_version` migration is needed: `CREATE TABLE IF NOT EXISTS` runs on
+    // every open, so a database created before per-key policies existed picks the
+    // table up the next time it is opened. A key's policy is removed with the key
+    // by {@link deleteKeyMetadata} rather than left as an orphan.
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS api_key_policies (
+        key_id TEXT PRIMARY KEY,
+        policy TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        encrypted INTEGER NOT NULL DEFAULT 1
+      )
+    `)
 
-  // Migrate from legacy JSON if it exists
-  migrateFromJson(db)
+    const upgraded = migrateSchema(database)
+    if (!upgraded) {
+      runImmediateTransaction(database, () => {
+        ensureDatabaseEncryptionKey(database)
+        migrateSigningDerivedRows(database)
+      })
+    }
 
-  return db
+    migrateFromJson(database)
+    return database
+  } catch (error) {
+    try {
+      database.close()
+    } catch {
+      // Preserve the initialization error; a later call opens a fresh handle.
+    }
+    throw error
+  }
+}
+
+/** Get the process's shared read connection after successful initialization. */
+function getDb(): SqliteDatabase {
+  if (db) return db
+  const database = openDatabaseConnection()
+  db = database
+  return database
 }
 
 /**
  * Run schema migrations based on user_version pragma.
  */
-function migrateSchema(database: SqliteDatabase): void {
+function migrateSchema(database: SqliteDatabase): boolean {
   const observed = database.prepare('PRAGMA user_version').get() as
     | { user_version: number }
     | undefined
-  if ((observed?.user_version ?? 0) >= SCHEMA_VERSION) return
+  if ((observed?.user_version ?? 0) >= SCHEMA_VERSION) return false
 
-  retryWhileBusy(
-    () => {
-      runInTransaction(
-        database,
-        () => {
-          const versionRow = database.prepare('PRAGMA user_version').get() as
-            | { user_version: number }
-            | undefined
-          let currentVersion = versionRow?.user_version ?? 0
+  runImmediateTransaction(database, () => {
+    const versionRow = database.prepare('PRAGMA user_version').get() as
+      | { user_version: number }
+      | undefined
+    let currentVersion = versionRow?.user_version ?? 0
 
-          if (currentVersion < 1) {
-            const columns = database.prepare("PRAGMA table_info('api_keys')").all() as {
-              name: string
-            }[]
-            if (!columns.some((column) => column.name === 'encrypted')) {
-              database.exec('ALTER TABLE api_keys ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0')
-            }
-            database.exec('PRAGMA user_version = 1')
-            currentVersion = 1
-          }
+    if (currentVersion < 1) {
+      const columns = database.prepare("PRAGMA table_info('api_keys')").all() as {
+        name: string
+      }[]
+      if (!columns.some((column) => column.name === 'encrypted')) {
+        database.exec('ALTER TABLE api_keys ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0')
+      }
+      database.exec('PRAGMA user_version = 1')
+      currentVersion = 1
+    }
 
-          if (currentVersion < 2) {
-            migrateSigningDerivedRows(database)
-            database.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`)
-          }
-        },
-        { immediate: true }
-      )
-    },
-    { deadline: Date.now() + BUSY_TIMEOUT_MS }
-  )
+    installLegacyWriteGuards(database)
+    ensureDatabaseEncryptionKey(database)
+    migrateSigningDerivedRows(database)
+    database.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`)
+  })
+  return true
+}
+
+/** Run one synchronous store mutation under the cross-process writer lock. */
+function runImmediateTransaction<T>(database: SqliteDatabase, work: () => T): T {
+  return retryWhileBusy(() => runInTransaction(database, work, { immediate: true }), {
+    deadline: Date.now() + BUSY_TIMEOUT_MS,
+  })
+}
+
+/** Keep pre-v3 clients from writing signing-derived ciphertext after migration. */
+function installLegacyWriteGuards(database: SqliteDatabase): void {
+  const upgradeMessage = 'Legacy API key format is read-only; upgrade macts before writing.'
+  database.exec(`
+    CREATE TRIGGER IF NOT EXISTS api_keys_reject_legacy_insert
+    BEFORE INSERT ON api_keys
+    WHEN NEW.encrypted = ${String(ENCRYPTION_SIGNING_DERIVED)}
+    BEGIN
+      SELECT RAISE(ABORT, '${upgradeMessage}');
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS api_keys_reject_legacy_ciphertext_update
+    BEFORE UPDATE ON api_keys
+    WHEN NEW.encrypted = ${String(ENCRYPTION_SIGNING_DERIVED)} AND (
+      OLD.encrypted IS NOT ${String(ENCRYPTION_SIGNING_DERIVED)} OR
+      NEW.permissions IS NOT OLD.permissions OR
+      NEW.original_permissions IS NOT OLD.original_permissions OR
+      NEW.key_prefix IS NOT OLD.key_prefix
+    )
+    BEGIN
+      SELECT RAISE(ABORT, '${upgradeMessage}');
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS api_key_policies_reject_legacy_insert
+    BEFORE INSERT ON api_key_policies
+    WHEN NEW.encrypted = ${String(ENCRYPTION_SIGNING_DERIVED)}
+    BEGIN
+      SELECT RAISE(ABORT, '${upgradeMessage}');
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS api_key_policies_reject_legacy_ciphertext_update
+    BEFORE UPDATE ON api_key_policies
+    WHEN NEW.encrypted = ${String(ENCRYPTION_SIGNING_DERIVED)} AND (
+      OLD.encrypted IS NOT ${String(ENCRYPTION_SIGNING_DERIVED)} OR
+      NEW.policy IS NOT OLD.policy
+    )
+    BEGIN
+      SELECT RAISE(ABORT, '${upgradeMessage}');
+    END;
+  `)
 }
 
 /**
  * Serialize signing-identity mutations with issuance. The SQLite immediate
- * transaction is the cross-process mutex; the promise queue prevents two
- * asynchronous callers in this process from nesting transactions on one
- * connection. Work may await, but every database write it performs uses this
- * connection and commits before another process can publish a signing secret.
+ * transaction is the cross-process mutex; the promise queue orders asynchronous
+ * signing-identity operations in this process. Each operation owns a dedicated
+ * connection, so a synchronous store mutation can never join and later be
+ * rolled back by an unrelated operation whose work awaits.
  */
-export async function withKeyMutationLock<T>(work: () => Promise<T>): Promise<T> {
+export async function withKeyMutationLock<T>(
+  work: (database: SqliteDatabase) => T | Promise<T>
+): Promise<T> {
   const predecessor = keyMutationTail
   let release!: () => void
   keyMutationTail = new Promise<void>((resolve) => {
@@ -268,29 +324,32 @@ export async function withKeyMutationLock<T>(work: () => Promise<T>): Promise<T>
   })
   await predecessor
 
+  let database: SqliteDatabase | undefined
   try {
-    const database = getDb()
+    const mutationDatabase = openDatabaseConnection()
+    database = mutationDatabase
     retryWhileBusy(
       () => {
-        database.exec('BEGIN IMMEDIATE')
+        mutationDatabase.exec('BEGIN IMMEDIATE')
       },
       {
         deadline: Date.now() + BUSY_TIMEOUT_MS,
       }
     )
     try {
-      const result = await work()
-      database.exec('COMMIT')
+      const result = await work(mutationDatabase)
+      mutationDatabase.exec('COMMIT')
       return result
     } catch (error) {
       try {
-        database.exec('ROLLBACK')
+        mutationDatabase.exec('ROLLBACK')
       } catch {
         // SQLite may already have ended the transaction; preserve the work error.
       }
       throw error
     }
   } finally {
+    database?.close()
     release()
   }
 }
@@ -317,19 +376,56 @@ function warnDatabaseKeyCleanup(candidate: string, action: string, error: unknow
   process.emitWarning(`Could not ${action} database key candidate ${candidate}: ${String(error)}`)
 }
 
-/**
- * Read or atomically publish the stable database key. A hard link selects one
- * complete winner across processes; after this process has observed a key,
- * disappearance fails closed rather than creating a different identity.
- */
-function readOrCreateDatabaseKeySync(): Buffer {
+/** Persist directory entries that must survive with the database ciphertext. */
+function syncDirectory(directory: string): void {
+  const fd = fsSync.openSync(directory, 'r')
   try {
-    return requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+    fsSync.fsyncSync(fd)
+  } finally {
+    fsSync.closeSync(fd)
+  }
+}
+
+/** True when losing the published key would make existing ciphertext unreadable. */
+function databaseUsesEncryptionKey(database: SqliteDatabase): boolean {
+  const keyRow = database
+    .prepare('SELECT 1 AS found FROM api_keys WHERE encrypted = ? LIMIT 1')
+    .get(ENCRYPTION_DATABASE_KEY) as { found: number } | undefined
+  if (keyRow !== undefined) return true
+  const policyRow = database
+    .prepare('SELECT 1 AS found FROM api_key_policies WHERE encrypted = ? LIMIT 1')
+    .get(ENCRYPTION_DATABASE_KEY) as { found: number } | undefined
+  return policyRow !== undefined
+}
+
+/** Remember one observed key identity and reject replacement in this process. */
+function rememberDatabaseEncryptionKey(key: Buffer): Buffer {
+  if (cachedDatabaseEncryptionKey !== null && !cachedDatabaseEncryptionKey.equals(key)) {
+    throw new Error('The API key database encryption key changed unexpectedly.')
+  }
+  cachedDatabaseEncryptionKey = key
+  hasSeenDatabaseKeyFile = true
+  return key
+}
+
+/**
+ * Read or atomically publish the stable database key while holding SQLite's
+ * writer lock. Existing marker-2 rows prove a key was already published, so a
+ * missing file is a restore error rather than permission to mint a replacement.
+ */
+function ensureDatabaseEncryptionKey(database: SqliteDatabase): Buffer {
+  try {
+    return rememberDatabaseEncryptionKey(
+      requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+    )
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
-  if (hasSeenDatabaseKeyFile) {
-    throw new Error('The API key database encryption key file is missing.')
+  if (hasSeenDatabaseKeyFile || databaseUsesEncryptionKey(database)) {
+    hasSeenDatabaseKeyFile = true
+    throw new Error(
+      'The API key database encryption key is missing. Restore the database encryption key; refusing to create a replacement.'
+    )
   }
 
   fsSync.mkdirSync(SECRETS_DIR, { recursive: true, mode: 0o700 })
@@ -353,7 +449,14 @@ function readOrCreateDatabaseKeySync(): Buffer {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
-    return requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+    // The file contents and every directory entry leading to them must reach
+    // stable storage before the surrounding SQLite transaction can commit.
+    syncDirectory(SECRETS_DIR)
+    syncDirectory(MACTS_DIR)
+    syncDirectory(path.dirname(MACTS_DIR))
+    return rememberDatabaseEncryptionKey(
+      requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+    )
   } finally {
     try {
       fsSync.unlinkSync(candidate)
@@ -363,15 +466,20 @@ function readOrCreateDatabaseKeySync(): Buffer {
   }
 }
 
-/** Get the stable metadata key, rejecting disappearance or replacement after first use. */
+/** Get the initialized metadata key, rejecting disappearance or replacement. */
 function getEncryptionKey(): Buffer {
-  const key = readOrCreateDatabaseKeySync()
-  if (cachedDatabaseEncryptionKey !== null && !cachedDatabaseEncryptionKey.equals(key)) {
-    throw new Error('The API key database encryption key changed unexpectedly.')
+  let key: Buffer
+  try {
+    key = requireDatabaseEncryptionKey(fsSync.readFileSync(DATABASE_KEY_FILE, 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(
+        'The API key database encryption key is missing. Restore the database encryption key; refusing to create a replacement.'
+      )
+    }
+    throw error
   }
-  cachedDatabaseEncryptionKey = key
-  hasSeenDatabaseKeyFile = true
-  return key
+  return rememberDatabaseEncryptionKey(key)
 }
 
 /** Derive the key used by schema v1 solely to migrate its existing ciphertext. */
@@ -391,8 +499,8 @@ function migrateSigningDerivedRows(database: SqliteDatabase): void {
   const policyRows = database
     .prepare('SELECT * FROM api_key_policies WHERE encrypted = ?')
     .all(ENCRYPTION_SIGNING_DERIVED) as unknown as KeyPolicyRow[]
-  const databaseKey = getEncryptionKey()
   if (keyRows.length === 0 && policyRows.length === 0) return
+  const databaseKey = ensureDatabaseEncryptionKey(database)
 
   let signingDerivedKey: Buffer | undefined
   try {
@@ -402,46 +510,67 @@ function migrateSigningDerivedRows(database: SqliteDatabase): void {
   }
 
   for (const row of keyRows) {
+    let permissions: string
+    let originalPermissions: string
+    let keyPrefix: string
     try {
       if (signingDerivedKey === undefined) throw new Error('legacy key unavailable')
-      const permissions = decrypt(row.permissions, signingDerivedKey)
-      const originalPermissions = decrypt(row.original_permissions, signingDerivedKey)
-      const keyPrefix = decrypt(row.key_prefix, signingDerivedKey)
-      const encrypted = encryptRow(permissions, originalPermissions, keyPrefix, databaseKey)
-      database
-        .prepare(
-          `UPDATE api_keys SET permissions = ?, original_permissions = ?, key_prefix = ?, encrypted = ?
-           WHERE id = ?`
-        )
-        .run(
-          encrypted.permissions,
-          encrypted.originalPermissions,
-          encrypted.keyPrefix,
-          ENCRYPTION_DATABASE_KEY,
-          row.id
-        )
+      permissions = decrypt(row.permissions, signingDerivedKey)
+      originalPermissions = decrypt(row.original_permissions, signingDerivedKey)
+      keyPrefix = decrypt(row.key_prefix, signingDerivedKey)
     } catch {
       getLogger().warn(
         { keyId: row.id },
         'Could not migrate API key metadata to the database encryption key; retaining the row'
       )
+      continue
     }
+    const encrypted = encryptRow(permissions, originalPermissions, keyPrefix, databaseKey)
+    database
+      .prepare(
+        `UPDATE api_keys SET permissions = ?, original_permissions = ?, key_prefix = ?, encrypted = ?
+         WHERE id = ?`
+      )
+      .run(
+        encrypted.permissions,
+        encrypted.originalPermissions,
+        encrypted.keyPrefix,
+        ENCRYPTION_DATABASE_KEY,
+        row.id
+      )
   }
 
   for (const row of policyRows) {
+    let policy: string
     try {
       if (signingDerivedKey === undefined) throw new Error('legacy key unavailable')
-      const policy = decrypt(row.policy, signingDerivedKey)
-      database
-        .prepare('UPDATE api_key_policies SET policy = ?, encrypted = ? WHERE key_id = ?')
-        .run(encrypt(policy, databaseKey), ENCRYPTION_DATABASE_KEY, row.key_id)
+      policy = decrypt(row.policy, signingDerivedKey)
     } catch {
       getLogger().warn(
         { keyId: row.key_id },
         'Could not migrate API key policy to the database encryption key; retaining the row'
       )
+      continue
     }
+    database
+      .prepare('UPDATE api_key_policies SET policy = ?, encrypted = ? WHERE key_id = ?')
+      .run(encrypt(policy, databaseKey), ENCRYPTION_DATABASE_KEY, row.key_id)
   }
+}
+
+/** Retry retained v1 rows when this process may now have their signing secret. */
+function retrySigningDerivedRows(): void {
+  const database = getDb()
+  const retainedKey = database
+    .prepare('SELECT 1 AS found FROM api_keys WHERE encrypted = ? LIMIT 1')
+    .get(ENCRYPTION_SIGNING_DERIVED) as { found: number } | undefined
+  const retainedPolicy = database
+    .prepare('SELECT 1 AS found FROM api_key_policies WHERE encrypted = ? LIMIT 1')
+    .get(ENCRYPTION_SIGNING_DERIVED) as { found: number } | undefined
+  if (retainedKey === undefined && retainedPolicy === undefined) return
+  runImmediateTransaction(database, () => {
+    migrateSigningDerivedRows(database)
+  })
 }
 
 /**
@@ -498,22 +627,24 @@ function autoEncryptRow(database: SqliteDatabase, row: KeyRow): KeyRow {
 
   const encrypted = encryptRow(row.permissions, row.original_permissions, row.key_prefix)
 
-  database
-    .prepare(
-      `UPDATE api_keys SET
-        permissions = ?,
-        original_permissions = ?,
-        key_prefix = ?,
-        encrypted = ?
-      WHERE id = ?`
-    )
-    .run(
-      encrypted.permissions,
-      encrypted.originalPermissions,
-      encrypted.keyPrefix,
-      ENCRYPTION_DATABASE_KEY,
-      row.id
-    )
+  runImmediateTransaction(database, () => {
+    database
+      .prepare(
+        `UPDATE api_keys SET
+          permissions = ?,
+          original_permissions = ?,
+          key_prefix = ?,
+          encrypted = ?
+        WHERE id = ?`
+      )
+      .run(
+        encrypted.permissions,
+        encrypted.originalPermissions,
+        encrypted.keyPrefix,
+        ENCRYPTION_DATABASE_KEY,
+        row.id
+      )
+  })
 
   return {
     ...row,
@@ -560,7 +691,7 @@ function migrateFromJson(database: SqliteDatabase): void {
     `)
 
     const keys = storage.keys
-    runInTransaction(database, () => {
+    runImmediateTransaction(database, () => {
       for (const key of keys) {
         const encrypted = encryptRow(
           JSON.stringify(key.permissions),
@@ -823,37 +954,43 @@ export async function getSigningSecret(): Promise<string> {
  */
 export async function setSigningSecret(secret: string): Promise<void> {
   requireStoredSecret(secret)
-  await withKeyMutationLock(async () => {
-    await ensureSecretsDir()
-    const candidate = secretCandidatePath()
-    const handle = await fs.open(candidate, 'wx', 0o600)
-    let published = false
+  await ensureSecretsDir()
+  const candidate = secretCandidatePath()
+  const handle = await fs.open(candidate, 'wx', 0o600)
+  let prepared = false
+  try {
     try {
+      await handle.writeFile(secret)
+      await handle.sync()
+    } catch (error) {
       try {
-        await handle.writeFile(secret)
-        await handle.sync()
-      } catch (error) {
-        try {
-          await handle.close()
-        } catch (closeError) {
-          warnSecretCleanup(candidate, 'close', closeError)
-        }
-        throw error
+        await handle.close()
+      } catch (closeError) {
+        warnSecretCleanup(candidate, 'close', closeError)
       }
-      await handle.close()
-      await fs.rename(candidate, SECRET_FILE)
-      published = true
+      throw error
+    }
+    await handle.close()
+    prepared = true
+
+    // Candidate I/O may yield, so complete it before taking the database lock.
+    // Publication itself is synchronous: no other same-process mutation can
+    // accidentally run on this operation's transaction.
+    await withKeyMutationLock(() => {
+      fsSync.renameSync(candidate, SECRET_FILE)
+      syncDirectory(SECRETS_DIR)
       hasSeenSecretFile = true
-    } finally {
-      if (!published) {
-        try {
-          await fs.unlink(candidate)
-        } catch (error) {
-          warnSecretCleanup(candidate, 'remove', error)
-        }
+      prepared = false
+    })
+  } finally {
+    if (prepared || fsSync.existsSync(candidate)) {
+      try {
+        await fs.unlink(candidate)
+      } catch (error) {
+        warnSecretCleanup(candidate, 'remove', error)
       }
     }
-  })
+  }
 }
 
 // =============================================================================
@@ -866,6 +1003,7 @@ export async function setSigningSecret(secret: string): Promise<void> {
  * @returns Array of key metadata
  */
 export function loadKeyMetadata(): ApiKeyMetadata[] {
+  retrySigningDerivedRows()
   const database = getDb()
   // node:sqlite types every row as an untyped column record; the `api_keys`
   // schema created in getDb() fixes its actual shape to KeyRow.
@@ -890,32 +1028,39 @@ export function loadKeyMetadata(): ApiKeyMetadata[] {
  *
  * @param metadata - The issued key's metadata
  */
-export function addKeyMetadata(metadata: ApiKeyMetadata): void {
-  const database = getDb()
-
-  const insert = database.prepare(`
-    INSERT INTO api_keys
-    (id, name, permissions, original_permissions, created_at, expires_at, revoked, key_prefix, encrypted)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
-
+export function addKeyMetadata(metadata: ApiKeyMetadata, lockedDatabase?: SqliteDatabase): void {
+  const database = lockedDatabase ?? getDb()
   const encrypted = encryptRow(
     JSON.stringify(metadata.permissions),
     JSON.stringify(metadata.originalPermissions),
     metadata.keyPrefix
   )
 
-  insert.run(
-    metadata.id,
-    metadata.name,
-    encrypted.permissions,
-    encrypted.originalPermissions,
-    metadata.createdAt.getTime(),
-    metadata.expiresAt ? metadata.expiresAt.getTime() : null,
-    metadata.revoked ? 1 : 0,
-    encrypted.keyPrefix,
-    ENCRYPTION_DATABASE_KEY
-  )
+  const write = (database: SqliteDatabase): void => {
+    database
+      .prepare(
+        `INSERT INTO api_keys
+         (id, name, permissions, original_permissions, created_at, expires_at, revoked, key_prefix, encrypted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        metadata.id,
+        metadata.name,
+        encrypted.permissions,
+        encrypted.originalPermissions,
+        metadata.createdAt.getTime(),
+        metadata.expiresAt ? metadata.expiresAt.getTime() : null,
+        metadata.revoked ? 1 : 0,
+        encrypted.keyPrefix,
+        ENCRYPTION_DATABASE_KEY
+      )
+  }
+  if (lockedDatabase !== undefined) write(database)
+  else {
+    runImmediateTransaction(database, () => {
+      write(database)
+    })
+  }
 }
 
 /**
@@ -993,7 +1138,10 @@ export function updateKeyMetadata(
   const name = readKeyMetadataUpdate(updates)
 
   if (name !== undefined) {
-    const result = getDb().prepare('UPDATE api_keys SET name = ? WHERE id = ?').run(name, keyId)
+    const database = getDb()
+    const result = runImmediateTransaction(database, () =>
+      database.prepare('UPDATE api_keys SET name = ? WHERE id = ?').run(name, keyId)
+    )
     if (result.changes === 0) {
       return undefined
     }
@@ -1009,6 +1157,7 @@ export function updateKeyMetadata(
  * @returns Key metadata, or undefined if not found
  */
 export function getKeyMetadata(keyId: string): ApiKeyMetadata | undefined {
+  retrySigningDerivedRows()
   const database = getDb()
   const row = database.prepare('SELECT * FROM api_keys WHERE id = ?').get(keyId) as
     | KeyRow
@@ -1030,7 +1179,9 @@ export function getKeyMetadata(keyId: string): ApiKeyMetadata | undefined {
  */
 export function revokeKey(keyId: string): boolean {
   const database = getDb()
-  const result = database.prepare('UPDATE api_keys SET revoked = 1 WHERE id = ?').run(keyId)
+  const result = runImmediateTransaction(database, () =>
+    database.prepare('UPDATE api_keys SET revoked = 1 WHERE id = ?').run(keyId)
+  )
   invalidateKeyStatus(keyId)
   return result.changes > 0
 }
@@ -1043,7 +1194,7 @@ export function revokeKey(keyId: string): boolean {
  */
 export function deleteKeyMetadata(keyId: string): boolean {
   const database = getDb()
-  const result = runInTransaction(database, () => {
+  const result = runImmediateTransaction(database, () => {
     // A key's policy is part of the key; deleting one without the other would
     // leave a governance document with nothing to govern.
     database.prepare('DELETE FROM api_key_policies WHERE key_id = ?').run(keyId)
@@ -1170,13 +1321,15 @@ export function setKeyPolicy(
   const database = getDb()
   const encrypted = encrypt(JSON.stringify(validated.data), getEncryptionKey())
 
-  database
-    .prepare(
-      `INSERT INTO api_key_policies (key_id, policy, updated_at, encrypted)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(key_id) DO UPDATE SET policy = excluded.policy, updated_at = excluded.updated_at, encrypted = excluded.encrypted`
-    )
-    .run(keyId, encrypted, updatedAt.getTime(), ENCRYPTION_DATABASE_KEY)
+  runImmediateTransaction(database, () => {
+    database
+      .prepare(
+        `INSERT INTO api_key_policies (key_id, policy, updated_at, encrypted)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(key_id) DO UPDATE SET policy = excluded.policy, updated_at = excluded.updated_at, encrypted = excluded.encrypted`
+      )
+      .run(keyId, encrypted, updatedAt.getTime(), ENCRYPTION_DATABASE_KEY)
+  })
 }
 
 /**
@@ -1190,6 +1343,7 @@ export function setKeyPolicy(
  *   decrypted, parsed, or validated.
  */
 export function getKeyPolicy(keyId: string): GovernancePolicy | undefined {
+  retrySigningDerivedRows()
   const database = getDb()
   const row = database.prepare('SELECT * FROM api_key_policies WHERE key_id = ?').get(keyId) as
     | KeyPolicyRow
@@ -1241,7 +1395,9 @@ export function getKeyPolicy(keyId: string): GovernancePolicy | undefined {
  */
 export function deleteKeyPolicy(keyId: string): boolean {
   const database = getDb()
-  const result = database.prepare('DELETE FROM api_key_policies WHERE key_id = ?').run(keyId)
+  const result = runImmediateTransaction(database, () =>
+    database.prepare('DELETE FROM api_key_policies WHERE key_id = ?').run(keyId)
+  )
   return result.changes > 0
 }
 
