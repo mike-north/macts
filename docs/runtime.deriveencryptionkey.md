@@ -4,9 +4,9 @@
 
 ## deriveEncryptionKey() function
 
-Derive a 256-bit encryption key from the signing secret using HKDF.
+Derive the legacy 256-bit encryption key from a signing secret using HKDF.
 
-HKDF (HMAC-based Key Derivation Function) is used to derive a separate encryption key from the signing secret, ensuring key separation between JWT signing and data encryption.
+Metadata written before the store had its own database key was encrypted with this key. It is kept only so that ciphertext can be read and re-encrypted under the database key; new data never uses it.
 
 **Signature:**
 

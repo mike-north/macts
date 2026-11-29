@@ -6,7 +6,7 @@
 
 Store (or replace) the governance policy attached to an API key.
 
-The policy is validated before it is written, so an invalid document can never reach the database, and is encrypted at rest with the same derived key as the rest of the key metadata.
+The policy is validated before it is written, so an invalid document can never reach the database, and is encrypted at rest with the stable database key shared by the rest of the key metadata.
 
 **Signature:**
 

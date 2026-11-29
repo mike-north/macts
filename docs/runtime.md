@@ -310,9 +310,9 @@ The key itself is untouched; it simply falls back to the host policy alone.
 
 </td><td>
 
-Derive a 256-bit encryption key from the signing secret using HKDF.
+Derive the legacy 256-bit encryption key from a signing secret using HKDF.
 
-HKDF (HMAC-based Key Derivation Function) is used to derive a separate encryption key from the signing secret, ensuring key separation between JWT signing and data encryption.
+Metadata written before the store had its own database key was encrypted with this key. It is kept only so that ciphertext can be read and re-encrypted under the database key; new data never uses it.
 
 </td></tr>
 <tr><td>
@@ -589,7 +589,7 @@ Revoke a key by ID.
 
 Store (or replace) the governance policy attached to an API key.
 
-The policy is validated before it is written, so an invalid document can never reach the database, and is encrypted at rest with the same derived key as the rest of the key metadata.
+The policy is validated before it is written, so an invalid document can never reach the database, and is encrypted at rest with the stable database key shared by the rest of the key metadata.
 
 </td></tr>
 <tr><td>

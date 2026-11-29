@@ -30,9 +30,9 @@ export function generateEncryptionKey(): Buffer {
 /**
  * Derive the legacy 256-bit encryption key from a signing secret using HKDF.
  *
- * HKDF (HMAC-based Key Derivation Function) is used to derive a separate
- * New data must use {@link generateEncryptionKey}; this derivation is retained
- * for compatibility with ciphertext written before the database key existed.
+ * Metadata written before the store had its own database key was encrypted
+ * with this key. It is kept only so that ciphertext can be read and
+ * re-encrypted under the database key; new data never uses it.
  *
  * @param signingSecret - The signing secret to derive from
  * @returns 32-byte derived key
