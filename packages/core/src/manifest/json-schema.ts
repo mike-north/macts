@@ -27,7 +27,7 @@ export function toJsonSchema(schema: z.ZodType, options: JsonSchemaOptions = {})
   // Generate $id if components provided
   const $id = id ?? (appName && schemaName ? `macts://${appName}/${schemaName}` : undefined)
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument -- zod-to-json-schema types its parameter as a zod/v3 schema; it does not reject a zod v4 schema at run time, though with zod v4 it currently returns only a minimal schema (see json-schema.test.ts)
   const jsonSchema = zodToJsonSchema(schema as any, {
     $refStrategy: 'none', // Inline all definitions
     target: 'jsonSchema7', // JSON Schema Draft-07 (widely supported)
@@ -50,7 +50,7 @@ export function toJsonSchema(schema: z.ZodType, options: JsonSchemaOptions = {})
  * @returns JSON Schema object with definitions
  */
 export function toJsonSchemaWithDefinitions(schema: z.ZodType, name: string): JsonSchema7Type {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument -- zod-to-json-schema types its parameter as a zod/v3 schema; it does not reject a zod v4 schema at run time, though with zod v4 it currently returns only a minimal schema (see json-schema.test.ts)
   return zodToJsonSchema(schema as any, {
     name,
     $refStrategy: 'root',

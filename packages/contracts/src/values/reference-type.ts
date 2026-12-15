@@ -172,7 +172,7 @@ type CollectionShape<Id, Position, Tag> =
       readonly container?: ObjectShape<Id, Position, Tag>
     })
 type Shape<Id, Position, Tag> = ObjectShape<Id, Position, Tag> | CollectionShape<Id, Position, Tag>
-/* eslint-enable @typescript-eslint/consistent-type-definitions */
+/* eslint-enable @typescript-eslint/consistent-type-definitions -- ends the type-alias block opened above */
 
 /** The fields of an object being read; see `declared-fields`. */
 type Source = FieldReader

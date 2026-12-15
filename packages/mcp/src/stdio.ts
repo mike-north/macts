@@ -65,7 +65,7 @@ export interface StdioServer {
  */
 export async function startStdioServer(options: StdioServerOptions): Promise<StdioServer> {
   const { adapter, credential } = options
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
   const server = new Server(
     { name: options.name ?? 'macts-mcp', version: options.version ?? VERSION },
     { capabilities: {} }

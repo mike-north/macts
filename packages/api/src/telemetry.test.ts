@@ -139,7 +139,7 @@ describe('withSpan', () => {
   it('should re-throw non-Error exceptions', async () => {
     await expect(
       withSpan('failing-op', () => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the test needs a thrown non-Error to prove it is re-thrown unchanged
         throw 'string error'
       })
     ).rejects.toBe('string error')
