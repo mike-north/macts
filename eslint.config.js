@@ -1,4 +1,5 @@
 import eslint from '@eslint/js'
+import apiExtractor from '@api-extractor-tools/eslint-plugin'
 import tseslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
@@ -56,6 +57,35 @@ export default tseslint.config(
     files: ['**/src/cli/commands/**/*.ts', '**/src/mcp/tools/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+    },
+  },
+  {
+    // The modules API Extractor reports on. These rules surface release-tag
+    // mistakes in the editor, before `pnpm api-extractor` runs. Tests are not
+    // part of any package's API.
+    files: ['packages/*/src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.test-d.ts'],
+    plugins: { '@api-extractor-tools': apiExtractor },
+    rules: {
+      '@api-extractor-tools/override-keyword': 'error',
+      '@api-extractor-tools/forgotten-export': 'error',
+      '@api-extractor-tools/incompatible-release-tags': 'error',
+      '@api-extractor-tools/extra-release-tag': 'error',
+      '@api-extractor-tools/public-on-private-member': 'error',
+      '@api-extractor-tools/public-on-non-exported': 'error',
+      '@api-extractor-tools/valid-enum-type': 'error',
+    },
+  },
+  {
+    // Every export of a hand-written package carries a release tag. Exports
+    // that predate this rule are recorded in each package's
+    // `eslint-suppressions.json`; a new untagged export is an error. Generated
+    // app packages are not listed: their sources come from the generator, which
+    // does not emit release tags yet.
+    files: ['packages/{contracts,core,runtime,api,mcp,sdk,cli}/src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.test-d.ts'],
+    rules: {
+      '@api-extractor-tools/missing-release-tag': 'error',
     },
   },
   // Prettier must be last to disable formatting rules

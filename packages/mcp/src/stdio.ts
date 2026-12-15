@@ -21,7 +21,10 @@ import { VERSION } from '@macts/core'
 import type { McpAdapter } from './adapter/adapter.js'
 import { attachMcpAdapter } from './adapter/attach.js'
 
-/** Configuration for {@link startStdioServer}. */
+/**
+ * Configuration for {@link startStdioServer}.
+ * @public
+ */
 export interface StdioServerOptions {
   /** The tools to serve. */
   readonly adapter: McpAdapter
@@ -44,7 +47,10 @@ export interface StdioServerOptions {
   readonly output?: Writable
 }
 
-/** A running stdio MCP server. */
+/**
+ * A running stdio MCP server.
+ * @public
+ */
 export interface StdioServer {
   /** Stop serving and close the transport. */
   close(): Promise<void>
@@ -55,6 +61,7 @@ export interface StdioServer {
  *
  * @param options - The tools, the session credential, and the streams.
  * @returns The running server, once the transport is listening.
+ * @public
  */
 export async function startStdioServer(options: StdioServerOptions): Promise<StdioServer> {
   const { adapter, credential } = options

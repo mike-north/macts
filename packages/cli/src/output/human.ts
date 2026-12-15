@@ -5,6 +5,7 @@ import { isRgb } from './utils.js'
  * Human-readable output formatter.
  *
  * Formats data as text with tables and colored output.
+ * @public
  */
 export class HumanFormatter implements OutputFormatter {
   format(data: unknown): string {

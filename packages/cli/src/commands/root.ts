@@ -33,6 +33,7 @@ export const MISSING_MCP_API_KEY_MESSAGE = [
  *
  * This command runs when no subcommand is specified and handles
  * special modes like MCP server and HTTP serve mode.
+ * @public
  */
 export class RootCommand extends Command {
   static override paths = [Command.Default]

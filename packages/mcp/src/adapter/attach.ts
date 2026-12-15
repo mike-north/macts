@@ -32,6 +32,7 @@ import type { McpAdapter } from './adapter.js'
  * The MCP SDK's context for one request a server handles: the request's abort
  * signal, its id, and, over an authenticating transport, the verified access
  * token's `authInfo`.
+ * @public
  */
 export type McpRequestExtra = RequestHandlerExtra<ServerRequest, ServerNotification>
 
@@ -46,6 +47,7 @@ export type McpRequestExtra = RequestHandlerExtra<ServerRequest, ServerNotificat
  * the transport attached to `extra.authInfo`. The resolver only locates the
  * credential: the runtime verifies it. A resolver that throws fails the call
  * with the same tool-result mapping as any other failure.
+ * @public
  */
 export type McpCredentialResolver = (extra: McpRequestExtra) => Credential
 
@@ -67,6 +69,7 @@ export type McpCredentialResolver = (extra: McpRequestExtra) => Credential
  * @param resolveCredential - Locates each call's credential in its request
  *   context.
  * @throws `Error` from the SDK when the server is already connected.
+ * @public
  */
 export function attachMcpAdapter(
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use

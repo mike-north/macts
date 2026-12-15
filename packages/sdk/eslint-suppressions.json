@@ -1,0 +1,37 @@
+{
+  "src/domain-folders-oracle.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 12
+    }
+  },
+  "src/library-fixture.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 18
+    }
+  },
+  "src/sites-folder-oracle.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/system-events-live-boundary.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 16
+    }
+  },
+  "src/test-support/iterm-metadata-diagnostic.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/test-support/roster-fixture.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 7
+    }
+  }
+}

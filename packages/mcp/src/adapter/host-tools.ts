@@ -37,6 +37,7 @@ import { errorLogFields, internalErrorResult, logSafely, textResult } from './re
  * Its listing is served exactly as declared. A call runs `handler` with the
  * call's arguments, and the JSON document it resolves to becomes the tool
  * result's only text content.
+ * @public
  */
 export interface McpHostTool {
   /** The tool name. Must not equal any other served tool's name. */
@@ -54,7 +55,10 @@ export interface McpHostTool {
   handler(args: unknown): Promise<unknown>
 }
 
-/** Configuration for {@link withHostTools}. */
+/**
+ * Configuration for {@link withHostTools}.
+ * @public
+ */
 export interface McpHostToolsOptions {
   /**
    * Destination for operator-side diagnostics about failed host tool calls.
@@ -80,6 +84,7 @@ export interface McpHostToolsOptions {
  * @returns An adapter serving both, ready for {@link attachMcpAdapter}.
  * @throws {@link McpToolCompositionError} when two host tools, or a host tool
  *   and an operation tool, have the same name.
+ * @public
  */
 export function withHostTools(
   adapter: McpAdapter,

@@ -61,6 +61,7 @@ import { getSocketPath, getPidFile } from './paths.js'
 
 /**
  * Configuration options for the daemon server.
+ * @public
  */
 export interface DaemonOptions {
   /**
@@ -103,6 +104,7 @@ export interface DaemonOptions {
 
 /**
  * Interface for managing the daemon server lifecycle.
+ * @public
  */
 export interface DaemonServer {
   /**
@@ -221,6 +223,7 @@ function sendJsonRpcError(res: ServerResponse, status: number, message: string):
  * // Later...
  * await daemon.stop();
  * ```
+ * @public
  */
 export function createDaemon(options: DaemonOptions): DaemonServer {
   const socketPath = options.socketPath ?? getSocketPath()

@@ -34,6 +34,7 @@ export const BOOTSTRAP_REPORT_PREFIX = 'bootstrapped owned-output set from heade
  * macts generate manifests/calendar/app.yaml --out-dir packages --target all
  * macts generate manifests/calendar/app.yaml --out-dir packages/calendar --target client
  * ```
+ * @public
  */
 export class GenerateCommand extends Command {
   static override paths = [['generate']]

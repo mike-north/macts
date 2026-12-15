@@ -10,7 +10,8 @@
   "scripts": {
     "build": "nx run-many -t build",
     "clean": "nx reset && git clean -fdX -e '!**/node_modules' -e '!**/node_modules/**' -e '!.env*'",
-    "lint": "nx run-many -t lint",
+    "lint": "nx run-many -t lint && pnpm check:syncpack",
+    "check:syncpack": "syncpack lint",
     "test": "nx run-many -t test",
     "test:types": "nx run-many -t test:types",
     "typecheck": "nx run-many -t typecheck",
@@ -38,6 +39,7 @@
   "license": "MIT",
   "packageManager": "pnpm@10.29.3",
   "devDependencies": {
+    "@api-extractor-tools/eslint-plugin": "^0.3.0",
     "@changesets/cli": "^2.27.11",
     "@changesets/get-release-plan": "^4.0.14",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
@@ -51,6 +53,7 @@
     "fixturify-project": "^7.1.3",
     "nx": "^20.6.1",
     "prettier": "^3.5.2",
+    "syncpack": "^15.3.3",
     "tsup": "^8.5.1",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.22.1",

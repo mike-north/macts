@@ -1,0 +1,17 @@
+{
+  "src/adapter/results.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/adapter/test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 8
+    }
+  },
+  "src/daemon/auth.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  }
+}

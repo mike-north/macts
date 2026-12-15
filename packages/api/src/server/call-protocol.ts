@@ -49,7 +49,10 @@ import {
   type RuntimeLogger,
 } from '@macts/runtime'
 
-/** The body of a successful runtime call: an operation result or a resolved reference. */
+/**
+ * The body of a successful runtime call: an operation result or a resolved reference.
+ * @public
+ */
 export interface RpcSuccessResponse<T = unknown> {
   /** The call's result in wire form. */
   result: T
@@ -58,12 +61,14 @@ export interface RpcSuccessResponse<T = unknown> {
 /**
  * Resolves the network address of the client that sent a request, or
  * `undefined` when the request has no network peer.
+ * @public
  */
 export type ClientAddressResolver = (c: Context) => string | undefined
 
 /**
  * Configuration shared by the HTTP adapters that serve runtime calls
  * ({@link createHttpAdapter} and {@link createReferencesAdapter}).
+ * @public
  */
 export interface HttpAdapterOptions {
   /**
@@ -99,7 +104,10 @@ export interface HttpAdapterOptions {
   readonly addressRateLimiter?: RateLimiter | false
 }
 
-/** Requests per minute admitted from one client address when no limit is configured. */
+/**
+ * Requests per minute admitted from one client address when no limit is configured.
+ * @public
+ */
 export const DEFAULT_ADDRESS_RATE_LIMIT = 300
 
 /** Window of the default per-address limit: one minute. */
@@ -145,6 +153,7 @@ const BEARER_CHALLENGE = 'Bearer'
  *
  * @param error - Any structured error.
  * @returns The status the HTTP adapters respond with.
+ * @public
  */
 export function httpStatusForError(error: AnyMactsError): number {
   switch (error.code) {
@@ -368,6 +377,7 @@ function isPeerAddressSource(env: unknown): env is PeerAddressSource {
  *
  * @returns The address, or `undefined` when the request has no network peer
  *   (an in-process `app.request`, or a runtime without connection info).
+ * @public
  */
 export function defaultClientAddress(c: Context): string | undefined {
   const env: unknown = c.env

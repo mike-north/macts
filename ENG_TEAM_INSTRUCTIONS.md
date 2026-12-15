@@ -116,10 +116,23 @@ governability at the same time.
   formatting (`eslint-config-prettier` is last in extends — do not add
   formatting rules to ESLint). Run `pnpm format` before pushing; CI runs
   `format:check`.
+- **Release tags:** every export carries `@public`, `@beta`, `@alpha` or
+  `@internal` in its TSDoc. A package whose API Extractor config extends
+  `api-extractor.strict.json` fails `api-extractor` on an untagged export of
+  its entry point; ESLint reports one anywhere in a hand-written package's
+  `src`. Untagged exports that predate the rule are counted per file in that
+  package's `eslint-suppressions.json`. After tagging some, run
+  `pnpm exec eslint src --prune-suppressions` in the package (lint fails on a
+  stale entry), and never add entries to that file.
 - **API surface:** every library uses `@microsoft/api-extractor@^7` +
   `@microsoft/api-documenter`. `package.json#types` points at the rollup. Commit
   `/api-report` and generated `/docs`; `/temp` is gitignored. Run
   `api-extractor run --local` in dev, `api-extractor run` (no `--local`) in CI.
+- **Dependency direction:** `.syncpackrc.json` bans workspace dependencies that
+  point up the stack (`contracts` → `core` → `runtime` → `api`/`mcp`/`sdk` →
+  `cli`; generated client packages ship on `contracts` alone, server packages
+  on their client package). `pnpm lint` runs `syncpack lint`; a new
+  `@macts/*` edge that fails it needs a layering decision, not a rule edit.
 - **Versioning:** Changesets. `@macts/*` is **fixed + linked** — every
   publishable change needs a changeset; the whole scope versions together. Never
   set `"changelog": false`.

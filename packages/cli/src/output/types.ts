@@ -1,5 +1,6 @@
 /**
  * Table column configuration.
+ * @public
  */
 export interface TableColumn {
   /** Column header label */
@@ -20,6 +21,7 @@ export interface TableColumn {
 
 /**
  * Options for table formatting.
+ * @public
  */
 export interface TableOptions {
   /** Column definitions */
@@ -36,6 +38,7 @@ export interface TableOptions {
  * Output formatter interface.
  *
  * Formatters convert data to string output for the CLI.
+ * @public
  */
 export interface OutputFormatter {
   /**
