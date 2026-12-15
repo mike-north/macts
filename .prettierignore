@@ -14,3 +14,6 @@ pnpm-lock.yaml
 # Generated
 api-report/
 coverage/
+
+# Written by ESLint (bulk suppressions)
+eslint-suppressions.json

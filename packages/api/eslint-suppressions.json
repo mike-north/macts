@@ -1,0 +1,32 @@
+{
+  "src/package-version.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/server/call-protocol.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 10
+    }
+  },
+  "src/server/library-fixture.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 14
+    }
+  },
+  "src/server/middleware/request-logger.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/server/test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 31
+    }
+  },
+  "src/server/tls.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  }
+}

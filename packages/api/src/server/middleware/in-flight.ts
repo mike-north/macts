@@ -12,6 +12,7 @@ import type { MiddlewareHandler } from 'hono'
 
 /**
  * In-flight request tracker for graceful shutdown.
+ * @public
  */
 export interface InFlightTracker {
   /** Middleware that tracks in-flight requests */
@@ -38,6 +39,7 @@ export interface InFlightTracker {
  * // During shutdown:
  * await tracker.waitForDrain(10_000);
  * ```
+ * @public
  */
 export function createInFlightTracker(): InFlightTracker {
   let inFlightCount = 0

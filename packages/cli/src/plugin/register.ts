@@ -6,6 +6,7 @@ import type { CliPlugin, PluginDiscoveryResult, PluginRegistrationResult } from 
  *
  * @param cli - Clipanion CLI instance
  * @param plugin - Plugin to register
+ * @public
  */
 export function registerPlugin(cli: Cli, plugin: CliPlugin): void {
   for (const Command of plugin.commands) {
@@ -19,6 +20,7 @@ export function registerPlugin(cli: Cli, plugin: CliPlugin): void {
  * @param cli - Clipanion CLI instance
  * @param discoveryResult - Result from discoverPlugins()
  * @returns Registration result with counts and errors
+ * @public
  */
 export function registerAllPlugins(
   cli: Cli,

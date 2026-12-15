@@ -21,7 +21,10 @@
 
 import type { RemoteClientOptions } from './remote.js'
 
-/** Default base URL for the macts API server. */
+/**
+ * Default base URL for the macts API server.
+ * @public
+ */
 export const DEFAULT_BASE_URL = 'http://localhost:8372'
 
 /**
@@ -32,6 +35,7 @@ export const DEFAULT_BASE_URL = 'http://localhost:8372'
  *
  * @throws {Error} When `MACTS_API_KEY` is not set or is whitespace-only.
  * @returns The API key string.
+ * @public
  */
 export function resolveApiKey(): string {
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
@@ -54,6 +58,7 @@ export function resolveApiKey(): string {
  * 2. Default: `http://localhost:8372`.
  *
  * @returns The base URL string (no trailing slash).
+ * @public
  */
 export function resolveBaseUrl(): string {
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
@@ -68,6 +73,7 @@ export function resolveBaseUrl(): string {
  *
  * @throws {Error} When `MACTS_API_KEY` is not set or is whitespace-only.
  * @returns Options ready to pass to `createClient`.
+ * @public
  */
 export function resolveClientOptions(): RemoteClientOptions {
   return {

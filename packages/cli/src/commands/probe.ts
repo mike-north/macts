@@ -97,6 +97,7 @@ import { nullabilityWriteNotes } from './nullability-write-notes.js'
  * Runtime-probe an app manifest's declared identifiers against the live app,
  * recording which property actually works, then write the results back into
  * the manifest as `resource.probe` metadata.
+ * @public
  */
 export class ProbeCommand extends Command {
   static override paths = [['probe']]

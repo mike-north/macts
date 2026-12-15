@@ -6,6 +6,7 @@ import { isRgb } from './utils.js'
  * JSON output formatter.
  *
  * Formats data as JSON for machine-readable output.
+ * @public
  */
 export class JsonFormatter implements OutputFormatter {
   private readonly prettyPrint: boolean

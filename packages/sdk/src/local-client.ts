@@ -37,7 +37,10 @@ import {
 } from '@macts/runtime'
 import { createCodecClient, type ClientTransport } from './codec-runtime.js'
 
-/** Options for a client that runs operations on this Mac. */
+/**
+ * Options for a client that runs operations on this Mac.
+ * @public
+ */
 export interface LocalClientOptions {
   /** The API key (`macts_sk_...`) every call is authorized with. */
   readonly token: string
@@ -91,6 +94,7 @@ type Setup = { readonly ok: true } | { readonly ok: false; readonly cause: unkno
  * @param options - The token, and optional governance and executor.
  * @returns The app's client. Its type also carries the contract's resource
  *   table, which `bindReference` reads; the client has no member for it.
+ * @public
  */
 export function createClient<Client, Resources extends ResourceTable>(
   app: AppContract<Client, Resources>,

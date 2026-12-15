@@ -1,0 +1,172 @@
+{
+  "src/child-process-test-helper.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/governance/active-policy.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/governance/approval-provider.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 8
+    }
+  },
+  "src/governance/context.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 7
+    }
+  },
+  "src/governance/host.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/governance/key-policy.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/invocation/credential.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/invocation/rate-limiter.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/invocation/verifier.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/keys/cache.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/keys/child-environment.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/keys/encryption.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/keys/generator.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/keys/key-status-cache.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/keys/storage.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 22
+    }
+  },
+  "src/keys/types.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/keys/validation-test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/keys/validator.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/logger.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/operations/page-cursor.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/operations/passthrough.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/operations/registry.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/operations/request-schema.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/operations/value-free-issues.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/paths.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/runtime-test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 22
+    }
+  },
+  "src/runtime.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/storage/sqlite.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 10
+    }
+  },
+  "src/transfers/byte-source.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/transfers/database.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 12
+    }
+  },
+  "src/transfers/limits.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 11
+    }
+  },
+  "src/transfers/store.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 15
+    }
+  },
+  "src/transfers/tokens.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/transfers/transfer-test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 14
+    }
+  }
+}

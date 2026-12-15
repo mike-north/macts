@@ -17,6 +17,7 @@
  * Schema cannot represent or that does not describe an object, or two
  * operations whose ids derive the same tool name. The message names every
  * operation involved, so the defect can be found without a debugger.
+ * @public
  */
 export class McpToolDerivationError extends Error {
   /** Identifies derivation failures in logs and serialized errors. */
@@ -33,6 +34,7 @@ export class McpToolDerivationError extends Error {
  * with the same name: two host tools, or a host tool and an operation tool.
  * Neither may silently shadow the other, because a client would then reach a
  * different tool than the listing describes. The message names the tool.
+ * @public
  */
 export class McpToolCompositionError extends Error {
   /** Identifies composition failures in logs and serialized errors. */

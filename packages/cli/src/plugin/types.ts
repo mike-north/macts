@@ -5,6 +5,7 @@ import type { CommandClass } from 'clipanion'
  *
  * A plugin provides commands for a specific application SDK.
  * Plugins are dynamically discovered from `@macts/<app>` packages.
+ * @public
  */
 export interface CliPlugin {
   /** Plugin name (e.g., 'calendar') */
@@ -19,6 +20,7 @@ export interface CliPlugin {
 
 /**
  * Result of discovering plugins.
+ * @public
  */
 export interface PluginDiscoveryResult {
   /** Successfully loaded plugins */
@@ -37,11 +39,13 @@ export interface PluginDiscoveryResult {
  * surfacing to the user). Consumers should branch on this field rather than
  * pattern-matching {@link PluginLoadError.message}, since a real breakage can
  * legitimately contain the same substrings a "not installed" message would.
+ * @public
  */
 export type PluginLoadFailureReason = 'not-installed' | 'load-error'
 
 /**
  * Error that occurred while loading a plugin.
+ * @public
  */
 export interface PluginLoadError {
   /** Package name that failed to load */
@@ -56,6 +60,7 @@ export interface PluginLoadError {
 
 /**
  * Result of loading a single plugin by package name.
+ * @public
  */
 export type LoadPluginResult =
   | { success: true; plugin: CliPlugin }
@@ -63,6 +68,7 @@ export type LoadPluginResult =
 
 /**
  * Result of registering plugins with the CLI.
+ * @public
  */
 export interface PluginRegistrationResult {
   /** Number of plugins successfully registered */

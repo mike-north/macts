@@ -22,6 +22,7 @@
 
 /**
  * Span status codes following the OpenTelemetry specification.
+ * @public
  */
 export const SpanStatusCode = {
   UNSET: 0,
@@ -31,16 +32,19 @@ export const SpanStatusCode = {
 
 /**
  * Span status code type.
+ * @public
  */
 export type SpanStatusCodeValue = (typeof SpanStatusCode)[keyof typeof SpanStatusCode]
 
 /**
  * Span attribute value types.
+ * @public
  */
 export type AttributeValue = string | number | boolean
 
 /**
  * Minimal span interface compatible with OpenTelemetry Span.
+ * @public
  */
 export interface Span {
   /** Set an attribute on the span. */
@@ -55,6 +59,7 @@ export interface Span {
 
 /**
  * Minimal tracer interface compatible with OpenTelemetry Tracer.
+ * @public
  */
 export interface Tracer {
   /** Start a new span. */
@@ -119,6 +124,7 @@ const noopTracer = new NoopTracer()
  *   span.end();
  * }
  * ```
+ * @public
  */
 export function getTracer(_name?: string): Tracer {
   return noopTracer
@@ -145,6 +151,7 @@ export function getTracer(_name?: string): Tracer {
  *   return await db.query('SELECT ...');
  * });
  * ```
+ * @public
  */
 export async function withSpan<T>(
   name: string,
@@ -174,6 +181,7 @@ export async function withSpan<T>(
 
 /**
  * Telemetry configuration options.
+ * @public
  */
 export interface TelemetryOptions {
   /** Service name for traces (default: 'macts-api') */
@@ -192,6 +200,7 @@ export interface TelemetryOptions {
  * tracing implementation.
  *
  * @param _options - Telemetry configuration (currently unused)
+ * @public
  */
 export function configureTelemetry(_options: TelemetryOptions = {}): void {
   // No-op stub: tracing is not yet implemented. This function intentionally

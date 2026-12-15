@@ -145,6 +145,7 @@ import { HumanFormatter } from './human.js'
  * // Format output
  * this.context.stdout.write(formatter.format({ status: 'ok' }) + '\n');
  * ```
+ * @public
  */
 export function createFormatter(json: boolean): OutputFormatter {
   if (json) {

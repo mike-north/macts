@@ -14,6 +14,7 @@ const DEFAULT_SEARCH_LIMIT = 10
  * capability's name, app, resource, operation, and description keywords, along
  * with the snippet to call each. When nothing matches, surfaces "generate a new
  * capability" as the next move rather than any UI-driving fallback.
+ * @public
  */
 export class CapabilitiesSearchCommand extends Command {
   static override paths = [['capabilities', 'search']]
