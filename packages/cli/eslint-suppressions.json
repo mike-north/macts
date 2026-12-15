@@ -1,0 +1,197 @@
+{
+  "src/commands/api-key/create.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/api-key/list.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/api-key/revoke.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/api-key/verify.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/capabilities/policy.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/commands/capabilities/registry.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/commands/generate.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/commands/mcp/diagnose.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/install.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/list.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/log-path.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/serve.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/start.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/status.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/stop.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/mcp/test-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/commands/mcp/uninstall.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/nullability-write-notes.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/permissions/expand.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/permissions/list.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/plugin/install.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/plugin/list.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/plugin/uninstall.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/root.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/commands/service/install.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/service/plist.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/commands/service/status.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/commands/service/uninstall.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/host/executor.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 8
+    }
+  },
+  "src/host/installed-apps-fixtures.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/host/installed-apps.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 9
+    }
+  },
+  "src/host/mcp-host.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/host/startup-report.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/output/utils.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/plugin/cache.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/plugin/manager.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 14
+    }
+  },
+  "src/plugin/package-exports.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/plugin/paths.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/removed-options.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 7
+    }
+  }
+}

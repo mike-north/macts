@@ -66,13 +66,23 @@
     },
     "api-extractor": {
       "dependsOn": ["build"],
-      "inputs": ["production", "^production", "{workspaceRoot}/api-extractor.base.json"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/api-extractor.base.json",
+        "{workspaceRoot}/api-extractor.strict.json"
+      ],
       "outputs": ["{projectRoot}/api-report", "{projectRoot}/temp", "{projectRoot}/dist/*.d.ts"],
       "cache": true
     },
     "api-extractor:ci": {
       "dependsOn": ["build"],
-      "inputs": ["production", "^production", "{workspaceRoot}/api-extractor.base.json"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/api-extractor.base.json",
+        "{workspaceRoot}/api-extractor.strict.json"
+      ],
       "outputs": ["{projectRoot}/api-report", "{projectRoot}/temp", "{projectRoot}/dist/*.d.ts"],
       "cache": true
     },
@@ -94,12 +104,22 @@
     },
     "test:types": {
       "dependsOn": ["api-extractor"],
-      "inputs": ["default", "^production", "{workspaceRoot}/api-extractor.base.json"],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/api-extractor.base.json",
+        "{workspaceRoot}/api-extractor.strict.json"
+      ],
       "cache": true
     },
     "typecheck": {
       "dependsOn": ["^build", "^api-extractor"],
-      "inputs": ["default", "^production", "{workspaceRoot}/api-extractor.base.json"],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/api-extractor.base.json",
+        "{workspaceRoot}/api-extractor.strict.json"
+      ],
       "cache": true
     },
     "@nx/js:tsc": {

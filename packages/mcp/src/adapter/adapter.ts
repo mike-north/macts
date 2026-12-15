@@ -65,6 +65,7 @@ import { toolNameFor } from './tool-name.js'
  * `z.toJSONSchema(input.wire, { target: 'draft-7', io: 'input' })`, so it
  * describes the wire values a call may send and carries every keyword that
  * derivation produces.
+ * @public
  */
 export interface McpToolInputSchema {
   /** MCP requires every tool's input to be a JSON object. */
@@ -73,7 +74,10 @@ export interface McpToolInputSchema {
   readonly [keyword: string]: unknown
 }
 
-/** One tool as an MCP `tools/list` response describes it. */
+/**
+ * One tool as an MCP `tools/list` response describes it.
+ * @public
+ */
 export interface McpToolListing {
   /** The tool name, derived from the operation id by {@link toolNameFor}. */
   readonly name: string
@@ -83,7 +87,10 @@ export interface McpToolListing {
   readonly inputSchema: McpToolInputSchema
 }
 
-/** Configuration for {@link createMcpAdapter}. */
+/**
+ * Configuration for {@link createMcpAdapter}.
+ * @public
+ */
 export interface McpAdapterOptions {
   /**
    * Destination for operator-side diagnostics about failed calls.
@@ -101,6 +108,7 @@ export interface McpAdapterOptions {
  * Independent of any MCP SDK server instance; {@link attachMcpAdapter} wires
  * it into one. Each adapter serves the operations registered on its runtime
  * when it was built.
+ * @public
  */
 export interface McpAdapter {
   /**
@@ -333,6 +341,7 @@ function failureResult(error: unknown, context: FailureContext): CallToolResult 
  *   a tool: its id is malformed, its input contract cannot be represented as
  *   JSON Schema or is not an object schema, or its tool name collides with
  *   another operation's. The message names every operation involved.
+ * @public
  */
 export function createMcpAdapter(
   runtime: MactsRuntime,

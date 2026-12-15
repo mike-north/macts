@@ -1,0 +1,185 @@
+{
+  "src/call-options.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/client/bound-reference.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/client/codec-runtime.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/client/remote.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/errors/classes.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 23
+    }
+  },
+  "src/errors/details.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 10
+    }
+  },
+  "src/errors/registry.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/errors/wire.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/files/index.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 12
+    }
+  },
+  "src/invocation/index.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/issues.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/operations/index.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 10
+    }
+  },
+  "src/operations/resource-table.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 13
+    }
+  },
+  "src/references/index.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 36
+    }
+  },
+  "src/values/codec.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 10
+    }
+  },
+  "src/values/color.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/values/declared-fields.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 5
+    }
+  },
+  "src/values/dynamic-codec.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/values/file-types.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/values/geometry.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 2
+    }
+  },
+  "src/values/integer.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 4
+    }
+  },
+  "src/values/issue-helpers.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 7
+    }
+  },
+  "src/values/leaf-codecs.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/values/page.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/values/plan.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 8
+    }
+  },
+  "src/values/reference-type.ts": {
+    "@api-extractor-tools/forgotten-export": {
+      "count": 1
+    },
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/values/sdk-schemas.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/values/unreachable.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/values/value-issues.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/values/value-type.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 3
+    }
+  },
+  "src/values/value-types.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 11
+    }
+  },
+  "src/values/vectors/compare.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 1
+    }
+  },
+  "src/values/vectors/index.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 8
+    }
+  },
+  "src/values/wire-checks.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 12
+    }
+  },
+  "src/values/wire-schemas.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 6
+    }
+  },
+  "src/values/wire.ts": {
+    "@api-extractor-tools/missing-release-tag": {
+      "count": 15
+    }
+  }
+}

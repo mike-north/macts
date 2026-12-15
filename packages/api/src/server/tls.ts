@@ -9,6 +9,7 @@ import * as path from 'node:path'
 
 /**
  * TLS configuration options using file paths.
+ * @public
  */
 export interface TlsOptions {
   /** Path to PEM-encoded certificate file */
@@ -21,6 +22,7 @@ export interface TlsOptions {
 
 /**
  * Loaded TLS certificate and key buffers ready for use with HTTPS server.
+ * @public
  */
 export interface LoadedTlsOptions {
   cert: Buffer

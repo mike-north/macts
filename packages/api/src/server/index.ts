@@ -77,7 +77,10 @@ export type { WireErrorEnvelope } from '@macts/contracts'
 export { createInFlightTracker, type InFlightTracker } from './middleware/in-flight.js'
 export { type TlsOptions, type LoadedTlsOptions } from './tls.js'
 
-/** Calls per minute admitted per verified subject when no limit is configured. */
+/**
+ * Calls per minute admitted per verified subject when no limit is configured.
+ * @public
+ */
 export const DEFAULT_SUBJECT_RATE_LIMIT = 100
 
 /** Window, in milliseconds, of both default rate limits. */
@@ -98,6 +101,7 @@ const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000
  *   Operation and resolution requests from one address share one budget.
  *
  * Both answer `429` with the `RATE_LIMITED` error and a `Retry-After` header.
+ * @public
  */
 export interface RateLimitOptions extends RateLimiterOptions {
   /**
@@ -115,6 +119,7 @@ export interface RateLimitOptions extends RateLimiterOptions {
  * The registration half of the server's runtime, handed to
  * {@link ServerOptions.register}. Each call is atomic: an app it refuses
  * (`OperationRegistrationError` from `@macts/runtime`) adds no operations.
+ * @public
  */
 export interface AppRegistrar {
   /**
@@ -151,6 +156,7 @@ export interface AppRegistrar {
 
 /**
  * Server configuration options.
+ * @public
  */
 export interface ServerOptions {
   /** Port to listen on (default: 8372) */
@@ -297,6 +303,7 @@ interface NodeListener {
 
 /**
  * Server instance with lifecycle methods.
+ * @public
  */
 export interface ServerInstance {
   /** The Hono app */
@@ -318,11 +325,13 @@ export interface ServerInstance {
 
 /**
  * Default server port for macts API.
+ * @public
  */
 export const DEFAULT_PORT = 8372
 
 /**
  * Default host for macts API.
+ * @public
  */
 export const DEFAULT_HOST = 'localhost'
 
@@ -351,6 +360,7 @@ export const DEFAULT_HOST = 'localhost'
  * await start();
  * console.log('Server running on http://localhost:8372');
  * ```
+ * @public
  */
 export function createServer(manifest: AppManifest, options: ServerOptions = {}): ServerInstance {
   return createMultiServer([manifest], options)
@@ -386,6 +396,7 @@ export function createServer(manifest: AppManifest, options: ServerOptions = {})
  *
  * await start();
  * ```
+ * @public
  */
 export function createMultiServer(
   manifests: AppManifest[],
@@ -604,6 +615,7 @@ export function createMultiServer(
 
 /**
  * The server options that shape the app itself, as opposed to its listener.
+ * @public
  */
 export type AppOptions = Omit<ServerOptions, 'port' | 'host' | 'tls' | 'gracefulShutdownTimeout'>
 
@@ -617,6 +629,7 @@ export type AppOptions = Omit<ServerOptions, 'port' | 'host' | 'tls' | 'graceful
  * @param manifests - App manifests to serve as passthrough
  * @param options - Server configuration, excluding listener options
  * @returns Configured Hono app
+ * @public
  */
 export function createApp(manifests: AppManifest[], options: AppOptions = {}): Hono {
   return createMultiServer(manifests, options).app

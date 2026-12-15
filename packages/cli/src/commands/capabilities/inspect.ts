@@ -9,6 +9,7 @@ import { loadActiveGovernanceFilter } from './policy.js'
  *
  * Prints the capability's input schema, required permission, risk
  * classification, and app dependency.
+ * @public
  */
 export class CapabilitiesInspectCommand extends Command {
   static override paths = [['capabilities', 'inspect']]

@@ -52,6 +52,7 @@ function snakeCaseOperation(operation: string): string {
  * @returns The tool name the operation is served under.
  * @throws {@link McpToolDerivationError} when the id does not have exactly
  *   three non-empty segments.
+ * @public
  */
 export function toolNameFor(id: OperationId): string {
   const segments = id.split('.')

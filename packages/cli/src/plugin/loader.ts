@@ -28,6 +28,7 @@ const INFRASTRUCTURE_PACKAGES = new Set(['core', 'api', 'cli', 'mcp'])
  * Uses npm's package-lock.json hash to cache plugin metadata for fast startup.
  *
  * @returns Discovery result with loaded plugins and any errors
+ * @public
  */
 export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   const plugins: CliPlugin[] = []
@@ -86,6 +87,7 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
  *
  * @param packageName - npm package name (e.g., '@macts/calendar')
  * @returns Result with plugin or error
+ * @public
  */
 export async function loadPlugin(packageName: string): Promise<LoadPluginResult> {
   // Validate package name

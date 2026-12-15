@@ -37,6 +37,7 @@ import {
  * `reference` is the reference control record exactly as encoding a reference
  * produces it (`{"reference": {…}}`, phases/13 D7), validated by the runtime
  * against the app contract's resource table.
+ * @public
  */
 export interface ResolveReferenceRequest {
   /** The app's route segment, as its contract names it (for example `'notes'`). */
@@ -127,6 +128,7 @@ function readResolveRequest(body: unknown): ResolveReferenceRequest {
  * @param runtime - The runtime that resolves every reference.
  * @param options - Logger, client-address resolution, and the per-address limit.
  * @returns A Hono app to mount (the macts server mounts it at `/references/v1`).
+ * @public
  */
 export function createReferencesAdapter(
   runtime: MactsRuntime,

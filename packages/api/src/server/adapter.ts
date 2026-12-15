@@ -133,6 +133,7 @@ function detail(operation: RegisteredOperation): DetailedEndpoint {
  * @param runtime - The runtime that runs every operation.
  * @param options - Logger, client-address resolution, and the per-address limit.
  * @returns A Hono app to mount (the macts server mounts it at `/api/v1`).
+ * @public
  */
 export function createHttpAdapter(runtime: MactsRuntime, options: HttpAdapterOptions = {}): Hono {
   const transport = createCallTransport(options)

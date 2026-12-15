@@ -29,7 +29,10 @@ import {
 import type { McpHostTool } from './adapter/host-tools.js'
 import type { McpToolInputSchema } from './adapter/adapter.js'
 
-/** Name of the built-in discovery tool. */
+/**
+ * Name of the built-in discovery tool.
+ * @public
+ */
 export const DISCOVERY_TOOL_NAME = 'macts__capabilities__discover'
 
 /** Default number of results returned by the discovery tool. */
@@ -58,6 +61,7 @@ const DISCOVERY_INPUT_SCHEMA: McpToolInputSchema = {
 
 /**
  * Options for {@link createDiscoveryTool}.
+ * @public
  */
 export interface DiscoveryToolOptions {
   /** Capability registry to search/inspect. */
@@ -88,6 +92,7 @@ interface DiscoveryArgs {
  *
  * @param options - Registry + optional governance filter
  * @returns The discovery tool
+ * @public
  */
 export function createDiscoveryTool(options: DiscoveryToolOptions): McpHostTool {
   const { registry } = options
