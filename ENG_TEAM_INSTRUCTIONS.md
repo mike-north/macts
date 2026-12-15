@@ -120,6 +120,11 @@ governability at the same time.
   `@microsoft/api-documenter`. `package.json#types` points at the rollup. Commit
   `/api-report` and generated `/docs`; `/temp` is gitignored. Run
   `api-extractor run --local` in dev, `api-extractor run` (no `--local`) in CI.
+- **Dependency direction:** `.syncpackrc.json` bans workspace dependencies that
+  point up the stack (`contracts` → `core` → `runtime` → `api`/`mcp`/`sdk` →
+  `cli`; generated client packages ship on `contracts` alone, server packages
+  on their client package). `pnpm lint` runs `syncpack lint`; a new
+  `@macts/*` edge that fails it needs a layering decision, not a rule edit.
 - **Versioning:** Changesets. `@macts/*` is **fixed + linked** — every
   publishable change needs a changeset; the whole scope versions together. Never
   set `"changelog": false`.

@@ -1,0 +1,118 @@
+{
+  "versionGroups": [
+    {
+      "label": "Nothing may depend on the private harness workspaces (e2e, benchmarks, manifest fixtures): they sit above every published package",
+      "dependencies": ["@macts-e2e/**", "@macts-bench/**", "@macts/manifest-*"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 0, @macts/contracts: the vocabulary every other package shares, so it depends on no workspace package",
+      "packages": ["@macts/contracts"],
+      "dependencies": ["@macts/**"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 1, @macts/core: may depend only on @macts/contracts",
+      "packages": ["@macts/core"],
+      "dependencies": ["@macts/**", "!@macts/contracts"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 2, @macts/runtime: may depend only on @macts/contracts and @macts/core",
+      "packages": ["@macts/runtime"],
+      "dependencies": ["@macts/**", "!@macts/contracts", "!@macts/core"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 3 hosts, @macts/api and @macts/mcp: may depend only on layers 0-2, never on each other, the SDK, the CLI or an app package",
+      "packages": ["@macts/api", "@macts/mcp"],
+      "dependencies": ["@macts/**", "!@macts/contracts", "!@macts/core", "!@macts/runtime"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 3, @macts/sdk: ships depending only on layers 0-2 (its tests may use hosts and app packages as devDependencies)",
+      "packages": ["@macts/sdk"],
+      "dependencies": ["@macts/**", "!@macts/contracts", "!@macts/core", "!@macts/runtime"],
+      "dependencyTypes": ["prod", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "@macts/sdk tests never reach up to the CLI or to a server package",
+      "packages": ["@macts/sdk"],
+      "dependencies": ["@macts/cli", "@macts/*-server"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Layer 4, @macts/cli: may depend only on layers 0-2 and the two hosts, never on the SDK or an app package (apps plug in at run time)",
+      "packages": ["@macts/cli"],
+      "dependencies": [
+        "@macts/**",
+        "!@macts/contracts",
+        "!@macts/core",
+        "!@macts/runtime",
+        "!@macts/api",
+        "!@macts/mcp"
+      ],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Generated server packages (@macts/<app>-server): depend on a generated client package, never on infrastructure or another server package",
+      "packages": ["@macts/*-server"],
+      "dependencies": [
+        "@macts/contracts",
+        "@macts/core",
+        "@macts/runtime",
+        "@macts/api",
+        "@macts/mcp",
+        "@macts/sdk",
+        "@macts/cli",
+        "@macts/*-server"
+      ],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Every workspace edge of an infrastructure, server or private harness package that the rules above did not ban is allowed; the client-package rules below must not see those packages",
+      "packages": [
+        "@macts/contracts",
+        "@macts/core",
+        "@macts/runtime",
+        "@macts/api",
+        "@macts/mcp",
+        "@macts/sdk",
+        "@macts/cli",
+        "@macts/*-server",
+        "@macts-e2e/*",
+        "@macts-bench/*",
+        "@macts/manifest-*"
+      ],
+      "dependencies": ["@macts/**"],
+      "isIgnored": true
+    },
+    {
+      "label": "Generated client packages (@macts/<app>): ship depending only on @macts/contracts",
+      "packages": ["@macts/*"],
+      "dependencies": ["@macts/**", "!@macts/contracts"],
+      "dependencyTypes": ["prod"],
+      "isBanned": true
+    },
+    {
+      "label": "Generated client packages (@macts/<app>): beyond @macts/contracts, only the optional @macts/cli plugin peer (and its dev copy) is allowed",
+      "packages": ["@macts/*"],
+      "dependencies": ["@macts/**", "!@macts/contracts", "!@macts/cli"],
+      "dependencyTypes": ["prod", "dev", "peer"],
+      "isBanned": true
+    },
+    {
+      "label": "Everything else: this file enforces dependency direction only; version consistency is not checked here yet",
+      "isIgnored": true
+    }
+  ]
+}
