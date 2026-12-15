@@ -418,12 +418,12 @@ describe('storage integration', () => {
         storage.revokeKey('key_revoked')
         storage.addKeyMetadata(createTestMetadata('key_active'))
 
-        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated function is the subject of this test
         expect(storage.isKeyRevoked('key_revoked')).toBe(true)
-        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated function is the subject of this test
         expect(storage.isKeyRevoked('key_active')).toBe(false)
         // No record is not "revoked"; validation refuses such keys separately.
-        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated function is the subject of this test
         expect(storage.isKeyRevoked('key_nonexistent')).toBe(false)
       })
     })

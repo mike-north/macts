@@ -175,7 +175,7 @@ export type DynamicRecordWire = {
   readonly record: Readonly<Record<string, DynamicWireValue>>
 }
 
-/* eslint-enable @typescript-eslint/consistent-type-definitions */
+/* eslint-enable @typescript-eslint/consistent-type-definitions -- ends the control-record block opened above */
 
 /**
  * A value in dynamic content, where no schema describes the shape.

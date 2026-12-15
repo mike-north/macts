@@ -106,7 +106,7 @@ export function loadSqlite(): SqliteModule {
 
   // Captured unbound on purpose: it is restored verbatim (same identity) and
   // re-invoked with its original receiver through Reflect.apply.
-  // eslint-disable-next-line @typescript-eslint/unbound-method
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- captured unbound on purpose, as the comment above explains
   const originalEmitWarning = process.emitWarning
   process.emitWarning = function (this: NodeJS.Process, ...args: unknown[]): void {
     if (isSqliteExperimentalWarning(args[0], args[1])) {

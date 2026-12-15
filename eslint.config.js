@@ -1,6 +1,7 @@
 import eslint from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
 
 export default tseslint.config(
   {
@@ -28,6 +29,19 @@ export default tseslint.config(
       ],
       // Allow ++ and -- operators
       'no-plusplus': 'off',
+    },
+  },
+  {
+    // Every suppression must say why it exists, and a suppression that no
+    // longer suppresses anything is an error, so stale ones cannot linger.
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+    plugins: {
+      '@eslint-community/eslint-comments': eslintComments,
+    },
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'error',
     },
   },
   {

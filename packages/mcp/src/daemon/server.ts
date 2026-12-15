@@ -230,14 +230,14 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
   let running = false
 
   // Active MCP server instances (one per connection)
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
   const activeServers = new Set<Server>()
 
   // Streamable HTTP transports, keyed by MCP session ID.
   const streamableTransports = new Map<string, StreamableHTTPServerTransport>()
 
   // Legacy SSE transports, keyed by MCP session ID.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the legacy SSE transport is deprecated upstream but still served for older clients
   const sseTransports = new Map<string, SSEServerTransport>()
 
   const verifier = options.verifier ?? createKeyStoreVerifier()
@@ -255,9 +255,9 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
    * Create an MCP server instance for a single client session, serving the
    * adapter's tools.
    */
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
   function createServerInstance(): Server {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
     const server = new Server(
       {
         name: options.name ?? 'macts-mcp-daemon',
@@ -382,7 +382,7 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
 
     // Legacy SSE endpoint - establish new connection
     if (req.method === 'GET' && url.pathname === '/sse') {
-      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the legacy SSE transport is deprecated upstream but still served for older clients
       const transport = new SSEServerTransport('/message', res)
       const server = createServerInstance()
       sseTransports.set(transport.sessionId, transport)
@@ -457,7 +457,7 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
       }
 
       // Create HTTP server
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the request listener is async; node:http ignores the promise it returns
       httpServer = createHttpServer(handleRequest)
 
       // Determine if we should use Unix socket or TCP port
@@ -472,12 +472,12 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
 
           // Listen on Unix socket
           await new Promise<void>((resolve, reject) => {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- assigned just above; narrowing does not carry into the promise executor
             httpServer!.listen(socketPath, () => {
               resolve()
             })
 
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- assigned just above; narrowing does not carry into the promise executor
             httpServer!.on('error', (error) => {
               reject(error)
             })
@@ -485,12 +485,12 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
         } else {
           // Listen on TCP port (bind to localhost)
           await new Promise<void>((resolve, reject) => {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- assigned just above; narrowing does not carry into the promise executor
             httpServer!.listen(options.port, '127.0.0.1', () => {
               resolve()
             })
 
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- assigned just above; narrowing does not carry into the promise executor
             httpServer!.on('error', (error) => {
               reject(error)
             })
@@ -563,7 +563,7 @@ export function createDaemon(options: DaemonOptions): DaemonServer {
       // Close HTTP server
       if (httpServer) {
         await new Promise<void>((resolve) => {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- checked non-null just above; narrowing does not carry into the promise executor
           httpServer!.close(() => {
             resolve()
           })

@@ -142,7 +142,7 @@ async function connect(
   }
 
   const extras: McpRequestExtra[] = []
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
   const server = new Server({ name: 'macts-test', version: '0.0.0' }, { capabilities: {} })
   attachMcpAdapter(server, createMcpAdapter(runtime, { logger }), (extra) => {
     extras.push(extra)

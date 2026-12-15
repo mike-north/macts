@@ -46,7 +46,7 @@ export function getMactsHome(): string {
   // correct semantic here. `??` would not work: it only catches null/undefined,
   // so `MACTS_HOME=""` would pass through as an empty string and make all
   // derived paths cwd-relative.
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty MACTS_HOME must fall back too, as the comment above explains
   return process.env['MACTS_HOME']?.trim() || join(homedir(), '.macts')
 }
 

@@ -111,7 +111,7 @@ export {
   deleteKeyMetadata,
   getKeyRecordStatus,
   // Deprecated, and kept so existing callers keep working.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- re-exported so existing callers keep working, as the comment above says
   isKeyRevoked,
   generateKeyId,
   setKeyPolicy,

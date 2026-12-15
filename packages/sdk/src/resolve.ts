@@ -34,7 +34,7 @@ export const DEFAULT_BASE_URL = 'http://localhost:8372'
  * @returns The API key string.
  */
 export function resolveApiKey(): string {
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty or whitespace-only MACTS_API_KEY must count as unset
   const key = process.env['MACTS_API_KEY']?.trim() || undefined
   if (!key) {
     throw new Error(
@@ -56,7 +56,7 @@ export function resolveApiKey(): string {
  * @returns The base URL string (no trailing slash).
  */
 export function resolveBaseUrl(): string {
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty or whitespace-only MACTS_API_URL must fall back to the default
   const url = process.env['MACTS_API_URL']?.trim() || DEFAULT_BASE_URL
   return url.replace(/\/+$/, '')
 }

@@ -69,7 +69,7 @@ export type McpCredentialResolver = (extra: McpRequestExtra) => Credential
  * @throws `Error` from the SDK when the server is already connected.
  */
 export function attachMcpAdapter(
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the SDK keeps the low-level `Server` for advanced use; registering our own tools/list and tools/call handlers is that use
   server: Server,
   adapter: McpAdapter,
   resolveCredential: McpCredentialResolver

@@ -537,9 +537,9 @@ export function createMultiServer(
     },
     async start() {
       // Use Bun.serve if available, otherwise fall back to Node.js
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- Bun's global is not in the Node.js typings this package compiles against
       if (typeof (globalThis as any).Bun !== 'undefined') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment -- Bun's global is not in the Node.js typings this package compiles against
         server = (globalThis as any).Bun.serve({
           fetch: app.fetch,
           port,

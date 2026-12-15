@@ -482,7 +482,7 @@ describe('remote client: the token never leaks', () => {
       'a fetch failure that is a plain object holding the request',
       () => (_input, init) =>
         // A non-Error rejection, as a custom transport might produce.
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test is a rejection that is not an Error
         Promise.reject({ failed: true, headers: init?.headers }),
     ],
     [

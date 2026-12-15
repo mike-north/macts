@@ -375,7 +375,7 @@ export function createNativeCodecFunctions(): NativeCodecFunctions {
     const error: NativeCodecError = { name: ERROR_NAME, direction, path: path.slice(), message }
     // The contract (phases/13 D4) requires a plain object marked by `name`,
     // not an Error instance, so it crosses process serialization intact.
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the codec's failure is a plain object by contract, as the comment above explains
     throw error
   }
 
@@ -392,7 +392,7 @@ export function createNativeCodecFunctions(): NativeCodecFunctions {
       message,
       unsupportedKind: kind,
     }
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the codec's failure is a plain object by contract; see `fail`
     throw error
   }
 
@@ -409,7 +409,7 @@ export function createNativeCodecFunctions(): NativeCodecFunctions {
       message: 'The app has no ' + quote(resource) + ' with this identifier',
       missingResource: resource,
     }
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the codec's failure is a plain object by contract; see `fail`
     throw error
   }
 
@@ -426,7 +426,7 @@ export function createNativeCodecFunctions(): NativeCodecFunctions {
       message: 'The container holds no ' + quote(resource) + ' at this position',
       outOfRangeResource: resource,
     }
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the codec's failure is a plain object by contract; see `fail`
     throw error
   }
 
@@ -1634,7 +1634,7 @@ export function createNativeCodecFunctions(): NativeCodecFunctions {
     try {
       id = callMember('encode', native, plans.addressing.property, [], path, expected)
     } catch (error) {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- ABSENT_READ is a sentinel object the caller matches by identity, not an error
       if (absent && reportsNoSuchObject(error)) throw ABSENT_READ
       throw error
     }
