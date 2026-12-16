@@ -56,8 +56,8 @@ await reminders.reminders.create({
 ```
 
 List operations return one page, not a whole collection: read the page's
-`items`, and when it carries a `nextCursor`, call the same operation again with
-`{ cursor }` to read the next page.
+`items`, and when it carries a `nextCursor`, call the paged operation again with
+the same arguments plus `{ cursor: page.nextCursor }` to read the next page.
 
 `resolveClientOptions()` reads `MACTS_API_KEY` (required) and `MACTS_API_URL`
 (optional, default `http://localhost:8372`) and returns `{ token, url }`.
