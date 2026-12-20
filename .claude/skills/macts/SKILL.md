@@ -29,13 +29,13 @@ relying on a summary.
 
 ## Where to look
 
-| Reference | Load when |
-| --- | --- |
-| [CONTRIBUTING.md](../../../CONTRIBUTING.md) | Setting up, learning the package layout, or adding a new app step by step |
-| [ENG_TEAM_INSTRUCTIONS.md](../../../ENG_TEAM_INSTRUCTIONS.md) | Choosing an issue, checking architecture invariants, test layers, git and PR rules, definition of done |
-| [VISION.md](../../../VISION.md) and [STRATEGY.md](../../../STRATEGY.md) | A design choice depends on why macts exists or what ships in which order |
-| [RELEASING.md](../../../RELEASING.md) | Cutting or reasoning about a release |
-| [skills/macts-compose-and-reuse/SKILL.md](../../../skills/macts-compose-and-reuse/SKILL.md) | Using macts to automate an app, as opposed to changing macts itself |
+| Reference                                                                                   | Load when                                                                                              |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [CONTRIBUTING.md](../../../CONTRIBUTING.md)                                                 | Setting up, learning the package layout, or adding a new app step by step                              |
+| [ENG_TEAM_INSTRUCTIONS.md](../../../ENG_TEAM_INSTRUCTIONS.md)                               | Choosing an issue, checking architecture invariants, test layers, git and PR rules, definition of done |
+| [VISION.md](../../../VISION.md) and [STRATEGY.md](../../../STRATEGY.md)                     | A design choice depends on why macts exists or what ships in which order                               |
+| [RELEASING.md](../../../RELEASING.md)                                                       | Cutting or reasoning about a release                                                                   |
+| [skills/macts-compose-and-reuse/SKILL.md](../../../skills/macts-compose-and-reuse/SKILL.md) | Using macts to automate an app, as opposed to changing macts itself                                    |
 
 ## Picking up work
 
