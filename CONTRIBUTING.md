@@ -47,6 +47,7 @@ Infrastructure packages (`core`, `cli`, `mcp`, `api`) are hand-written. App pack
 ```bash
 pnpm build            # Build all packages
 pnpm test             # Run all tests
+pnpm test:macos       # Run only the tests that need macOS (*.macos.test.ts); CI runs these on a Mac
 pnpm lint             # Lint all packages
 pnpm typecheck        # Type-check all packages
 pnpm format           # Format with Prettier
