@@ -20,6 +20,10 @@ export function platformConfig() {
   return defineConfig({
     test: {
       passWithNoTests: true,
+      // Hosted Linux runners have two cores and run several Nx tasks at once, so a test
+      // that takes about a second locally can pass 5 s there. This matches the root config.
+      testTimeout: 20000,
+      hookTimeout: 20000,
       include: macosOnly ? ['src/**/*.macos.test.ts'] : configDefaults.include,
       exclude: macosOnly
         ? configDefaults.exclude
