@@ -603,24 +603,9 @@
       "count": 4
     }
   },
-  "src/sdef/extractor.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 5
-    }
-  },
   "src/sdef/hierarchy.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 2
-    }
-  },
-  "src/sdef/inflection.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 5
-    }
-  },
-  "src/sdef/parser.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 1
     }
   },
   "src/sdef/types.ts": {
