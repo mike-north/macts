@@ -47,8 +47,7 @@
     "@macts/contracts": "workspace:*",
     "js-yaml": "^4.1.1",
     "yaml": "catalog:",
-    "zod": "catalog:",
-    "zod-to-json-schema": "^3.25.1"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

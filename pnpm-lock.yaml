@@ -851,9 +851,6 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.3.6
-      zod-to-json-schema:
-        specifier: ^3.25.1
-        version: 3.25.1(zod@4.3.6)
     devDependencies:
       '@types/js-yaml':
         specifier: ^4.0.9
