@@ -107,7 +107,7 @@ describe('McpServeCommand', () => {
 
   it('signals background readiness only after daemon.start resolves', async () => {
     vi.stubEnv('MACTS_INTERNAL_MCP_START', '1')
-    let release: (() => void) | undefined
+    let release: () => void = () => undefined
     let started: () => void = () => undefined
     // Resolves when the command reaches the controlled daemon, however long
     // host loading takes: polling with a short timeout failed on a loaded
@@ -115,23 +115,30 @@ describe('McpServeCommand', () => {
     const daemonStarted = new Promise<void>((resolve) => {
       started = resolve
     })
-    startDaemon.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve
-          started()
-        })
-    )
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    startDaemon.mockImplementation(() => {
+      started()
+      return gate
+    })
     const send = vi.fn().mockReturnValue(true)
     vi.stubGlobal('process', Object.assign(Object.create(process), { send }))
     const streams = createMockStreams()
     const run = cli.run(['mcp', 'serve'], streams)
-    // Host loading is asynchronous; wait until it reaches the controlled daemon.
-    await daemonStarted
-    expect(startDaemon).toHaveBeenCalledOnce()
-    expect(send).not.toHaveBeenCalled()
-    expect(process.env['MACTS_INTERNAL_MCP_START']).toBeUndefined()
-    release?.()
+    try {
+      // Host loading is asynchronous; wait until it reaches the controlled
+      // daemon, failing at once if the command ends without getting there.
+      const outcome = await Promise.race([daemonStarted.then(() => 'started' as const), run])
+      expect(outcome, streams.getStderr()).toBe('started')
+      expect(startDaemon).toHaveBeenCalledOnce()
+      // Let anything the command queued behind the daemon start run first.
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(send).not.toHaveBeenCalled()
+      expect(process.env['MACTS_INTERNAL_MCP_START']).toBeUndefined()
+    } finally {
+      release()
+    }
     expect(await run).toBe(0)
     expect(send).toHaveBeenCalledWith({ type: 'macts:mcp:ready' }, expect.any(Function))
     vi.unstubAllGlobals()
