@@ -45,16 +45,12 @@
   },
   "dependencies": {
     "@macts/contracts": "workspace:*",
-    "fast-xml-parser": "^5.0.9",
     "js-yaml": "^4.1.1",
-    "pluralize": "^8.0.0",
     "yaml": "catalog:",
-    "zod": "catalog:",
-    "zod-to-json-schema": "^3.25.1"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
-    "@types/pluralize": "^0.0.33",
     "clipanion": "catalog:",
     "tsd": "catalog:",
     "tsup": "catalog:",

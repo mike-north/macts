@@ -95,9 +95,13 @@ before, or will likely ask again, or the task touches more than one app:
    try {
      const calendars = await calendar.calendars.list()
      const lists = await reminders.lists.list()
+     const list = lists.items[0]
+     if (!list) {
+       throw new Error('No reminder list found; create one in Reminders first')
+     }
      await reminders.reminders.create({
-       name: `Review: ${calendars[0]?.name ?? 'calendar'}`,
-       listId: lists[0]?.id ?? '',
+       name: `Review: ${calendars.items[0]?.name ?? 'calendar'}`,
+       listId: list.id,
      })
    } catch (error) {
      if (error instanceof PolicyDeniedError) {

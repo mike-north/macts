@@ -54,11 +54,6 @@
       "count": 6
     }
   },
-  "src/generator/application.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 2
-    }
-  },
   "src/generator/capabilities/index.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 1
@@ -81,7 +76,7 @@
   },
   "src/generator/cli/flags.ts": {
     "@api-extractor-tools/missing-release-tag": {
-      "count": 3
+      "count": 1
     }
   },
   "src/generator/cli/index.ts": {
@@ -95,16 +90,6 @@
     }
   },
   "src/generator/client/index.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 3
-    }
-  },
-  "src/generator/collection.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 2
-    }
-  },
-  "src/generator/context.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 3
     }
@@ -125,11 +110,6 @@
   "src/generator/contract/value-mapping.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 6
-    }
-  },
-  "src/generator/generate.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 3
     }
   },
   "src/generator/generated-header.ts": {
@@ -172,16 +152,6 @@
       "count": 3
     }
   },
-  "src/generator/resource.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 2
-    }
-  },
-  "src/generator/schemas.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 7
-    }
-  },
   "src/generator/sdk/http-client.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 3
@@ -214,7 +184,7 @@
   },
   "src/generator/types.ts": {
     "@api-extractor-tools/missing-release-tag": {
-      "count": 7
+      "count": 1
     }
   },
   "src/generator/write.ts": {
@@ -302,16 +272,6 @@
       "count": 1
     }
   },
-  "src/jxa/coercion.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 13
-    }
-  },
-  "src/jxa/connection.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 7
-    }
-  },
   "src/jxa/executor.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 12
@@ -340,11 +300,6 @@
   "src/jxa/native-scripts.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 16
-    }
-  },
-  "src/jxa/specifier.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 3
     }
   },
   "src/jxa/test-support/format-1.0-native-bodies.ts": {
@@ -400,11 +355,6 @@
   "src/manifest/item-selection.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 4
-    }
-  },
-  "src/manifest/json-schema.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 3
     }
   },
   "src/manifest/loader.ts": {
@@ -488,11 +438,6 @@
   "src/manifest/schemas/hierarchy.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 4
-    }
-  },
-  "src/manifest/schemas/inheritance.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 2
     }
   },
   "src/manifest/schemas/metadata.ts": {
@@ -601,36 +546,6 @@
   "src/probe/writer.ts": {
     "@api-extractor-tools/missing-release-tag": {
       "count": 4
-    }
-  },
-  "src/sdef/extractor.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 5
-    }
-  },
-  "src/sdef/hierarchy.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 2
-    }
-  },
-  "src/sdef/inflection.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 5
-    }
-  },
-  "src/sdef/parser.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 1
-    }
-  },
-  "src/sdef/types.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 9
-    }
-  },
-  "src/types/standardized.ts": {
-    "@api-extractor-tools/missing-release-tag": {
-      "count": 16
     }
   }
 }
