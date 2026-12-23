@@ -14,7 +14,6 @@ import {
   type PermissionsSection,
 } from '@macts/core'
 import { resolveManifestsDir } from '../capabilities/registry.js'
-import { loadInstalledApps } from '../../host/installed-apps.js'
 import { createFormatter } from '../../output/index.js'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
@@ -112,9 +111,7 @@ export class ApiKeyCreateCommand extends Command {
         permissionsSection = manifest.permissions
         manifests = [manifest]
       } else {
-        manifests = await discoverManifests(permissions, (message) => {
-          this.context.stderr.write(`warning: ${message}\n`)
-        })
+        manifests = await discoverManifests()
       }
       const known = manifests.flatMap((manifest) => listKnownPermissions(manifest))
 
@@ -152,7 +149,7 @@ export class ApiKeyCreateCommand extends Command {
         this.context.stderr.write(
           formatter.formatError(
             `${typos.join('\n')}\nA permission no route requires would never authorize anything. ` +
-              'Use the intended permission.'
+              'Use the intended permission, or upgrade macts if a newer app version added it.'
           ) + '\n'
         )
         return 1
@@ -218,36 +215,12 @@ function formatResult(result: CreateApiKeyResult): object {
  * manifests directory exists or it cannot be read, no manifests are known and
  * key creation proceeds on the grammar alone.
  */
-async function discoverManifests(
-  requested: string[],
-  warn: (message: string) => void
-): Promise<AppManifest[]> {
+async function discoverManifests(): Promise<AppManifest[]> {
   const manifestsDir = resolveManifestsDir()
-  const fromDir = manifestsDir === null ? [] : (await loadManifestsFromDir(manifestsDir)).manifests
-  const knownFromDir = new Set(fromDir.flatMap((m) => listKnownPermissions(m)))
-  // Installed apps are consulted only when a requested permission is not
-  // already known: loading them imports their server packages, which is slow
-  // and needlessly runs their code when the directory already settles it.
-  const needsInstalled = requested.some(
-    (p) => isValidPermission(p) && !p.includes('*') && !knownFromDir.has(p)
-  )
-  if (!needsInstalled) {
-    return fromDir
+  if (manifestsDir === null) {
+    return []
   }
-  // A normal install has no manifests directory; the installed apps carry
-  // their own manifests, and those are what the host serves. Both sources
-  // count, so a stale directory manifest cannot hide an installed route.
-  try {
-    const installed = await loadInstalledApps()
-    return [...fromDir, ...installed.loaded.map((a) => a.manifest)]
-  } catch (error) {
-    warn(
-      `could not read the installed apps to check permissions: ${
-        error instanceof Error ? error.message : String(error)
-      }`
-    )
-    return fromDir
-  }
+  return (await loadManifestsFromDir(manifestsDir)).manifests
 }
 
 /** The largest edit distance at which an unknown permission is treated as a typo, not a new route. */
@@ -301,7 +274,7 @@ function likelyTypo(
  * (`read`, `write`), and any operation that is a key of the `--manifest`
  * permissions map for its resource. `create` and `delete` are coarse names but
  * also real command operations, so without such a key they are checked like
- * any other operation. Apps without a known manifest cannot be judged.
+ * any other operation. Apps without a known manifest cannot be judged, so they only get a warning saying so.
  */
 function unknownPermissionWarnings(
   permissions: string[],
@@ -312,6 +285,12 @@ function unknownPermissionWarnings(
   const knownApps = new Set(known.map((p) => p.split(':')[0]))
   return permissions.flatMap((permission) => {
     const parsed = parsePermission(permission)
+    if (knownApps.size > 0 && !knownApps.has(parsed.app)) {
+      return [
+        `"${permission}" is for the app "${parsed.app}", which has no manifest macts can read, ` +
+          'so its permissions cannot be checked. Check the app name.',
+      ]
+    }
     if (
       !knownApps.has(parsed.app) ||
       known.includes(permission) ||

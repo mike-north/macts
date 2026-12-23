@@ -316,6 +316,23 @@ describe('macts api-key create (UAT): permission grammar and case', () => {
     expect(result.stderr).not.toContain('*')
   })
 
+  it('warns that a permission for an app with no manifest cannot be checked', async () => {
+    const result = await runCli([
+      'api-key',
+      'create',
+      '--name',
+      'unknown-app',
+      '--permission',
+      'calender:events:list',
+      '--manifest',
+      join(repoRoot, 'manifests/calendar/app.yaml'),
+    ])
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stderr).toContain(
+      'warning: "calender:events:list" is for the app "calender", which has no manifest macts can read'
+    )
+  })
+
   it('accepts a correctly cased permission without warning', async () => {
     const result = await runCli([
       'api-key',
