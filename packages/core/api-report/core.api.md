@@ -4580,7 +4580,7 @@ export function strictestPolicyDecision(a: PolicyDecision, b: PolicyDecision): P
 export const stringCoercer: TypeCoercer<string>;
 
 // @public
-export function suggestPermissions(requested: string, known: readonly string[]): string[];
+export function suggestPermissions(requested: string, known: readonly string[], maxDistance?: number): string[];
 
 // @public (undocumented)
 export type Suite = z.infer<typeof SuiteSchema>;

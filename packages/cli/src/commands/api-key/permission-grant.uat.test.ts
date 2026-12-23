@@ -280,6 +280,26 @@ describe('macts api-key create (UAT): permission grammar and case', () => {
     )
   })
 
+  it('rejects a permission one typo away from a real one instead of minting a dead key', async () => {
+    // "evnts" is one edit from "events", so the key could never authorize
+    // calendar:events:list. Nothing is created.
+    const result = await runCli([
+      'api-key',
+      'create',
+      '--name',
+      'typo',
+      '--permission',
+      'calendar:evnts:list',
+      '--manifest',
+      join(repoRoot, 'manifests/calendar/app.yaml'),
+    ])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain(
+      '"calendar:evnts:list" is not a permission any known calendar route requires. Did you mean "calendar:events:list"?'
+    )
+    expect(result.stdout).not.toContain('API Key:')
+  })
+
   it('accepts a correctly cased permission without warning', async () => {
     const result = await runCli([
       'api-key',

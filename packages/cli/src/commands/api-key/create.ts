@@ -14,6 +14,7 @@ import {
   type PermissionsSection,
 } from '@macts/core'
 import { resolveManifestsDir } from '../capabilities/registry.js'
+import { loadInstalledApps } from '../../host/installed-apps.js'
 import { createFormatter } from '../../output/index.js'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
@@ -142,6 +143,16 @@ export class ApiKeyCreateCommand extends Command {
       const declaredOnly = manifests.flatMap((manifest) =>
         Object.values(manifest.permissions ?? {}).flatMap((coarse) => Object.values(coarse).flat())
       )
+      const typos = permissions.flatMap((p) => likelyTypo(p, known, permissionsSection))
+      if (typos.length > 0) {
+        this.context.stderr.write(
+          formatter.formatError(
+            `${typos.join('\n')}\nA permission no route requires would never authorize anything. ` +
+              'Use the intended permission.'
+          ) + '\n'
+        )
+        return 1
+      }
       for (const warning of unknownPermissionWarnings(
         permissions,
         known,
@@ -205,10 +216,49 @@ function formatResult(result: CreateApiKeyResult): object {
  */
 async function discoverManifests(): Promise<AppManifest[]> {
   const manifestsDir = resolveManifestsDir()
-  if (manifestsDir === null) {
+  const fromDir = manifestsDir === null ? [] : (await loadManifestsFromDir(manifestsDir)).manifests
+  // A normal install has no manifests directory; the installed apps carry
+  // their own manifests, and those are what the host serves.
+  const installed = await loadInstalledApps().catch(() => undefined)
+  const seen = new Set(fromDir.flatMap((m) => listKnownPermissions(m).map((p) => p.split(':')[0])))
+  return [
+    ...fromDir,
+    ...(installed?.loaded ?? []).filter((a) => !seen.has(a.app)).map((a) => a.manifest),
+  ]
+}
+
+/** The largest edit distance at which an unknown permission is treated as a typo, not a new route. */
+const TYPO_DISTANCE = 2
+
+/**
+ * A rejection message when `permission` is for a known app, matches no route
+ * of it, and is within a couple of edits of one that does: a typo, which would
+ * mint a key that can never authorize the call it was meant for. Anything
+ * further from every known permission is only warned about (see
+ * {@link unknownPermissionWarnings}), since a later app version may add it.
+ */
+function likelyTypo(
+  permission: string,
+  known: string[],
+  permissionsSection: PermissionsSection | undefined
+): string[] {
+  const parsed = parsePermission(permission)
+  if (
+    !known.some((k) => k.split(':')[0] === parsed.app) ||
+    known.includes(permission) ||
+    parsed.resource === '*' ||
+    parsed.operation === '*' ||
+    isPureCoarseOperation(parsed.operation) ||
+    permissionsSection?.[parsed.resource]?.[parsed.operation] !== undefined
+  ) {
     return []
   }
-  return (await loadManifestsFromDir(manifestsDir)).manifests
+  const close = suggestPermissions(permission, known, TYPO_DISTANCE)
+  return close.length === 0
+    ? []
+    : [
+        `"${permission}" is not a permission any known ${parsed.app} route requires. Did you mean ${close.map((c) => `"${c}"`).join(', ')}?`,
+      ]
 }
 
 /**
