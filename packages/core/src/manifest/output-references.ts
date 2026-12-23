@@ -59,8 +59,7 @@
  * also take from here which fields they hand to the codec together with the
  * record they were read through, as the references' container, and the
  * generators which form a native read emits at a position
- * ({@link emittedReferenceForm}). The older
- * `generateSdk` path does not use it yet (#253).
+ * ({@link emittedReferenceForm}).
  *
  * Internal to this package: nothing here is part of the public entry.
  *
@@ -364,8 +363,7 @@ export function omittedOutputProperties(
  * The properties a resource's output record declares, in declaration order:
  * its usable properties less those {@link omittedOutputProperties} leaves out.
  * The contract, HTTP client and CLI generators and the native reads take a
- * record's fields from here; the older `generateSdk` path does not yet
- * (#253).
+ * record's fields from here.
  *
  * @param manifest - The app manifest.
  * @param resourceKey - The manifest key of `resource`.

@@ -6,8 +6,7 @@
  * resolution and every generator leave out the resource, its hierarchy
  * entries, and every entry nested under them: routes and the permissions
  * derived from them, the contract, the HTTP client SDK (types, resource
- * clients, client accessors), the CLI plugin, the capabilities, and the
- * legacy SDK generator. The embedded manifest keeps the
+ * clients, client accessors), the CLI plugin and the capabilities. The embedded manifest keeps the
  * marker, so the omission stays auditable.
  *
  * Each check is run on the same fixture with and without the marker: without
@@ -27,7 +26,6 @@ import { resolveManifestRoutes } from '../manifest/route.js'
 import type { AppManifest } from '../manifest/schemas/app.js'
 import { listKnownPermissions } from '../permissions/suggest.js'
 import { CONTRACT_MODULE_PATH, generateContract } from './contract/index.js'
-import { generateSdk } from './generate.js'
 import { generateHttpClientSdk } from './sdk/http-client.js'
 import { generateConsolidatedPackages } from './orchestrate.js'
 import { createInputFields, resourceCommandEntries, resourceHasOperations } from './surface.js'
@@ -188,8 +186,6 @@ function surfacesWithConnection(manifest: AppManifest): Set<string> {
   if (deriveCapabilities(manifest).some((capability) => capability.resource === 'connections')) {
     surfaces.add('capabilities')
   }
-  const legacy = generateSdk(manifest, { outDir: 'out', packageName: 'legacy-viewer' })
-  if (legacy.files.some((file) => file.path.includes('Connection'))) surfaces.add('legacy SDK')
   return surfaces
 }
 
@@ -208,7 +204,6 @@ describe('a resource marked unsupported', () => {
         'SDK client accessor',
         'CLI commands',
         'capabilities',
-        'legacy SDK',
       ])
     )
   })

@@ -150,7 +150,7 @@ function contractFieldLists(manifest: AppManifest): FieldList[] {
   return lists
 }
 
-/** The legacy SDK: each resource's read type, its schema, and its create input type. */
+/** The HTTP SDK: each resource's read type, its schema, and its create input type. */
 function sdkFieldLists(manifest: AppManifest): FieldList[] {
   const sdk = generateHttpClientSdk(manifest, { packageName: 'sdk-fields' })
   const types = sdk.files.find((file) => file.path === 'src/types.ts')?.content

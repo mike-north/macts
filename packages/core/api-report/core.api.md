@@ -5,7 +5,6 @@
 ```ts
 
 import { IssuePath } from '@macts/contracts';
-import { JsonSchema7Type } from 'zod-to-json-schema';
 import { OperationTarget } from '@macts/contracts';
 import { ReferenceWire } from '@macts/contracts';
 import { ResourcePlanTable } from '@macts/contracts';
@@ -16,9 +15,6 @@ import { z } from 'zod';
 
 // @public
 export const ABSENT_VALUE_ERROR_NUMBER = -1728;
-
-// @public
-export function activateApp(bundleId: string): Promise<undefined>;
 
 // @public
 export interface AddressIssue {
@@ -97,26 +93,6 @@ export interface ApiKeyValidationSuccess {
 
 // @public
 export const APP_VERSION_BODY = "return String(app.version());";
-
-// @public (undocumented)
-export interface AppConnection {
-    // (undocumented)
-    activate(): Promise<undefined>;
-    // (undocumented)
-    bundleId: string;
-    // (undocumented)
-    isRunning(): Promise<boolean>;
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    quit(): Promise<undefined>;
-}
-
-// @public (undocumented)
-export interface AppConnectionOptions {
-    // (undocumented)
-    timeout?: number;
-}
 
 // @public
 export function applyGovernance(capabilities: readonly Capability[], filter?: GovernanceFilter): GovernedCapability[];
@@ -923,16 +899,10 @@ export interface AuditWriter {
 }
 
 // @public
-export const booleanCoercer: TypeCoercer<boolean>;
-
-// @public
 export function buildAppCommandRoute(appName: string, segment: string): string;
 
 // @public
 export function buildCapabilityRegistry(manifests: readonly AppManifest[]): CapabilityRegistry;
-
-// @public
-export function buildHierarchy(sdef: RawSdefData): HierarchyResult;
 
 // @public
 export function buildNativeBody(manifest: AppManifest, target: OperationTarget, options?: NativeBodyOptions): string;
@@ -1080,15 +1050,6 @@ export interface CoarsePermission {
 
 // @public
 export function coarsePermission(app: string, resource: string, operation: CoarseOperation): string;
-
-// @public
-export const colorCoercer: TypeCoercer<HexColor>;
-
-// @public (undocumented)
-export type ColorType = z.infer<typeof ColorTypeSchema>;
-
-// @public
-export const ColorTypeSchema: z.ZodString;
 
 // @public (undocumented)
 export type Command = z.infer<typeof CommandSchema>;
@@ -1375,13 +1336,7 @@ export const ConfidenceSchema: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export function connect(bundleId: string, _options?: AppConnectionOptions): Promise<AppConnection>;
-
-// @public
 export function contractResourcePlans(manifest: AppManifest): ResourcePlanTable;
-
-// @public
-export function createArrayCoercer<T>(elementCoercer: TypeCoercer<T>): TypeCoercer<T[]>;
 
 // @public
 export function createAuditRecord(input: GovernedAuditRecordInput): GovernedAuditRecord;
@@ -1396,13 +1351,7 @@ export function createAuditRecord(input: PermissionDeniedAuditRecordInput): Perm
 export function createAuditRecord(input: AuditRecordInput): AuditRecord;
 
 // @public
-export function createEnumCoercer(values: JxaEnumValue[]): TypeCoercer<string>;
-
-// @public
 export function createFileAuditWriter(path: string): AuditWriter;
-
-// @public (undocumented)
-export function createGeneratorContext(manifest: AppManifest, options: GeneratorOptions): GeneratorContext;
 
 // @public
 export function createNativeExecutor(options?: NativeExecutorOptions): Executor;
@@ -1446,15 +1395,6 @@ export const CuratedNullabilityEvidenceSchema: z.ZodObject<{
         reason: z.ZodString;
     }, z.core.$strict>>;
 }, z.core.$strip>;
-
-// @public
-export const dateCoercer: TypeCoercer<Date>;
-
-// @public (undocumented)
-export type DateType = z.infer<typeof DateTypeSchema>;
-
-// @public
-export const DateTypeSchema: z.ZodUnion<readonly [z.ZodDate, z.ZodISODateTime]>;
 
 // @public
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 120000;
@@ -1559,12 +1499,6 @@ export const DistributionModelSchema: z.ZodEnum<{
     "developer-id": "developer-id";
     system: "system";
 }>;
-
-// @public (undocumented)
-export type DurationType = z.infer<typeof DurationTypeSchema>;
-
-// @public
-export const DurationTypeSchema: z.ZodString;
 
 // @public
 export function enforceCall(options: EnforceCallOptions): Promise<EnforcementDecision>;
@@ -1692,15 +1626,6 @@ export function extractOperation(permission: string): string | undefined;
 // @public
 export function extractResourceName(permission: string): string | undefined;
 
-// @public (undocumented)
-export type FileType = z.infer<typeof FileTypeSchema>;
-
-// @public
-export const FileTypeSchema: z.ZodObject<{
-    path: z.ZodString;
-    exists: z.ZodOptional<z.ZodBoolean>;
-}, z.core.$strip>;
-
 // @public
 export function filterPermissionsByApp(permissions: string[], app: string): string[];
 
@@ -1744,9 +1669,6 @@ export function finePermission(app: string, resource: string, operation: string)
 export function formatPermission(permission: ParsedPermission): string;
 
 // @public
-export function generateApplicationClass(ctx: GeneratorContext): GeneratedApplication;
-
-// @public
 export function generateCapabilitiesModule(manifest: AppManifest): string;
 
 // @public
@@ -1785,9 +1707,6 @@ export interface GenerateCliPluginResult {
 }
 
 // @public
-export function generateCollectionClass(resource: Resource, _ctx: GeneratorContext): GeneratedCollection;
-
-// @public
 export interface GenerateConsolidatedOptions {
     appName: string;
     clientPackageName?: string;
@@ -1822,42 +1741,6 @@ export interface GenerateConsolidatedResult {
 }
 
 // @public
-export function generateCreateInputSchema(resource: Resource, _ctx: GeneratorContext): GeneratedSchema;
-
-// @public
-export function generateCreateInputType(resource: Resource, _ctx: GeneratorContext): GeneratedType;
-
-// @public (undocumented)
-export interface GeneratedApplication {
-    // (undocumented)
-    content: string;
-    // (undocumented)
-    imports: string[];
-    // (undocumented)
-    name: string;
-}
-
-// @public (undocumented)
-export interface GeneratedClass {
-    // (undocumented)
-    content: string;
-    // (undocumented)
-    imports: string[];
-    // (undocumented)
-    name: string;
-}
-
-// @public (undocumented)
-export interface GeneratedCollection {
-    // (undocumented)
-    content: string;
-    // (undocumented)
-    imports: string[];
-    // (undocumented)
-    name: string;
-}
-
-// @public
 export interface GeneratedCommand {
     content: string;
     path: string;
@@ -1888,63 +1771,11 @@ export interface GeneratedPackageWriteResult {
     readonly pruned: readonly string[];
 }
 
-// @public (undocumented)
-export interface GeneratedSchema {
-    // (undocumented)
-    content: string;
-    // (undocumented)
-    imports: string[];
-    // (undocumented)
-    name: string;
-}
-
-// @public (undocumented)
-export interface GeneratedType {
-    // (undocumented)
-    content: string;
-    // (undocumented)
-    imports: string[];
-    // (undocumented)
-    name: string;
-}
-
-// @public
-export function generateEnumSchema(enumDef: Enum): GeneratedSchema;
-
-// @public
-export function generateEnumType(enumDef: Enum): GeneratedType;
-
 // @public
 export function generateHttpClientSdk(manifest: AppManifest, options: HttpClientGeneratorOptions): GeneratedHttpClientSdk;
 
 // @public
 export function generatePermissionMap(appName: string, permissionsSection: PermissionsSection): PermissionMap;
-
-// @public
-export function generateReadType(resource: Resource, _ctx: GeneratorContext): GeneratedType;
-
-// @public
-export function generateResourceClass(resource: Resource, ctx: GeneratorContext): GeneratedClass;
-
-// @public
-export function generateResourceSchema(resource: Resource, _ctx: GeneratorContext): GeneratedSchema;
-
-// @public
-export function generateSchemas(ctx: GeneratorContext): GeneratedSchema[];
-
-// @public
-export function generateSdk(manifest: AppManifest, options: GeneratorOptions): GenerateSdkResult;
-
-// @public (undocumented)
-export interface GenerateSdkResult {
-    // (undocumented)
-    errors: string[];
-    // (undocumented)
-    files: {
-        path: string;
-        content: string;
-    }[];
-}
 
 // @public
 export function generateServerPackage(manifest: AppManifest, options: GenerateServerPackageOptions): GenerateServerPackageResult;
@@ -1966,41 +1797,6 @@ export interface GenerateServerPackageResult {
         content: string;
     }[];
 }
-
-// @public
-export function generateTypes(ctx: GeneratorContext): GeneratedType[];
-
-// @public
-export function generateUpdateInputSchema(resource: Resource, _ctx: GeneratorContext): GeneratedSchema;
-
-// @public
-export function generateUpdateInputType(resource: Resource, _ctx: GeneratorContext): GeneratedType;
-
-// @public (undocumented)
-export interface GeneratorContext {
-    getAppCommands(): Command[];
-    getEnum(name: string): Enum | undefined;
-    getEnums(): Enum[];
-    getResource(name: string): Resource | undefined;
-    getResourceCommands(resourceName: string): Command[];
-    getResources(): Resource[];
-    // (undocumented)
-    manifest: AppManifest;
-    // (undocumented)
-    options: GeneratorOptions;
-}
-
-// @public (undocumented)
-export interface GeneratorOptions {
-    format?: boolean | undefined;
-    outDir: string;
-    packageName: string;
-    sourceMaps?: boolean | undefined;
-    version?: string | undefined;
-}
-
-// @public
-export function getAppName(bundleId: string): Promise<string>;
 
 // @public
 export function getFineOperations(permissionsSection: PermissionsSection): Set<string>;
@@ -2075,12 +1871,6 @@ export function hasSingleInstance(resource: ClaimResource): boolean;
 export const HEAVY_PROPERTY_NAMES: readonly string[];
 
 // @public (undocumented)
-export type HexColor = z.infer<typeof HexColorSchema>;
-
-// @public
-export const HexColorSchema: z.ZodString;
-
-// @public (undocumented)
 export type Hierarchy = z.infer<typeof HierarchySchema>;
 
 // @public (undocumented)
@@ -2093,15 +1883,6 @@ export const HierarchyChildSchema: z.ZodType<{
     description?: string | undefined;
     children?: Record<string, HierarchyChild> | undefined;
 }>;
-
-// @public
-export interface HierarchyResult {
-    ambiguousClasses: Map<string, string[]>;
-    hierarchy: Hierarchy;
-    resources: Set<string>;
-    rootClass: string | undefined;
-    valueTypes: Set<string>;
-}
 
 // @public
 export const HierarchySchema: z.ZodObject<{
@@ -2207,19 +1988,6 @@ export const IdentifierUniquenessEvidenceSchema: z.ZodObject<{
 // @public
 export function ignoredIdentifierNullability(resource: Resource, propertyName: string, property: Property): NullabilityEvidence | undefined;
 
-// @public (undocumented)
-export type Inheritance = z.infer<typeof InheritanceSchema>;
-
-// @public
-export const InheritanceSchema: z.ZodObject<{
-    discriminator: z.ZodString;
-    abstract: z.ZodDefault<z.ZodBoolean>;
-    variants: z.ZodRecord<z.ZodString, z.ZodObject<{
-        properties: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodLazy<z.ZodAny>>>;
-        description: z.ZodOptional<z.ZodString>;
-    }, z.core.$strip>>;
-}, z.core.$strip>;
-
 // @public
 export function inspectCapability(registry: CapabilityRegistry, name: string, filter?: GovernanceFilter): InspectOutcome;
 
@@ -2260,9 +2028,6 @@ export function isApprovalCancellation(result: ApprovalOutcome | ApprovalCancell
 
 // @public
 export function isApprovalState(value: unknown): value is ApprovalState;
-
-// @public
-export function isAppRunning(bundleId: string): Promise<boolean>;
 
 // @public
 export function isCoarseOperation(operation: string): operation is CoarseOperation;
@@ -2309,21 +2074,6 @@ export interface JsonSchema {
     readonly required?: readonly string[];
     // (undocumented)
     readonly type?: string;
-}
-
-// @public
-export interface JsonSchemaOptions {
-    appName?: string;
-    id?: string;
-    schemaName?: string;
-}
-
-// @public
-export interface JxaEnumValue {
-    // (undocumented)
-    code: string;
-    // (undocumented)
-    name: string;
 }
 
 // @public
@@ -2766,28 +2516,6 @@ export interface NullabilityWriteResult {
 }
 
 // @public
-export function nullSafe<T>(coercer: TypeCoercer<T>): TypeCoercer<T | null | undefined>;
-
-// @public
-export const numberCoercer: TypeCoercer<number>;
-
-// @public
-export class ObjectSpecifier {
-    static app(bundleId: string): ObjectSpecifier;
-    at(index: number): ObjectSpecifier;
-    byId(id: string): ObjectSpecifier;
-    byName(name: string): ObjectSpecifier;
-    collection(name: string): ObjectSpecifier;
-    getSteps(): readonly SpecifierStep[];
-    property(name: string): ObjectSpecifier;
-    toDeleteCode(): string;
-    toGetCode(): string;
-    toMakeCode(properties: Record<string, unknown>): string;
-    toSetCode(value: unknown): string;
-    whose(predicate: Record<string, unknown>): ObjectSpecifier;
-}
-
-// @public
 export const ObservedAtSchema: z.ZodISODateTime;
 
 // @public (undocumented)
@@ -2911,15 +2639,6 @@ export type ParsePolicyResult = {
 };
 
 // @public
-export const pathCoercer: TypeCoercer<string>;
-
-// @public (undocumented)
-export type PathType = z.infer<typeof PathTypeSchema>;
-
-// @public
-export const PathTypeSchema: z.ZodString;
-
-// @public
 export const PatternRestrictionSchema: z.ZodString;
 
 // @public
@@ -2996,15 +2715,6 @@ export type PermissionsSection = z.infer<typeof PermissionsSectionSchema>;
 
 // @public
 export const PermissionsSectionSchema: z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>>;
-
-// @public (undocumented)
-export type PointType = z.infer<typeof PointTypeSchema>;
-
-// @public
-export const PointTypeSchema: z.ZodObject<{
-    x: z.ZodNumber;
-    y: z.ZodNumber;
-}, z.core.$strip>;
 
 // @public
 export const POLICY_DECISIONS_BY_STRICTNESS: readonly ["allowed", "confirm-first", "denied"];
@@ -3501,16 +3211,10 @@ export const PropertyTypeSchema: z.ZodType<PrimitiveType | {
 export function propertyTypeToTs(type: PropertyType | undefined): string;
 
 // @public
-export function propertyTypeToZod(type: PropertyType | undefined, optional: boolean): string;
-
-// @public
 export const PURE_COARSE_OPERATIONS: readonly ["read", "write"];
 
 // @public
 export type PureCoarseOperation = (typeof PURE_COARSE_OPERATIONS)[number];
-
-// @public
-export function quitApp(bundleId: string): Promise<undefined>;
 
 // @public (undocumented)
 export type RangeReadEvidence = z.infer<typeof RangeReadEvidenceSchema>;
@@ -3533,90 +3237,6 @@ export const RangeReadEvidenceSchema: z.ZodObject<{
     }, z.core.$strict>>;
     note: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
-
-// @public
-export interface RawClass {
-    code: string;
-    deprecated?: boolean;
-    description?: string;
-    elements: RawElement[];
-    inherits?: string;
-    name: string;
-    plural?: string;
-    properties: RawProperty[];
-}
-
-// @public
-export interface RawCommand {
-    code: string;
-    description?: string;
-    directParameter?: {
-        type: string;
-        description?: string;
-    };
-    name: string;
-    parameters: RawParameter[];
-    result?: {
-        type: string;
-        description?: string;
-    };
-}
-
-// @public
-export interface RawElement {
-    access: 'r' | 'rw';
-    type: string;
-}
-
-// @public
-export interface RawEnumeration {
-    code: string;
-    description?: string;
-    name: string;
-    values: RawEnumerator[];
-}
-
-// @public
-export interface RawEnumerator {
-    code: string;
-    description?: string;
-    name: string;
-}
-
-// @public
-export interface RawParameter {
-    code: string;
-    description?: string;
-    name: string;
-    optional?: boolean;
-    type: string;
-}
-
-// @public
-export interface RawProperty {
-    access: 'r' | 'rw';
-    code: string;
-    deprecated?: boolean;
-    description?: string;
-    name: string;
-    type: string;
-}
-
-// @public
-export interface RawSdefData {
-    suites: RawSuite[];
-    title: string;
-}
-
-// @public
-export interface RawSuite {
-    classes: RawClass[];
-    code: string;
-    commands: RawCommand[];
-    description?: string;
-    enumerations: RawEnumeration[];
-    name: string;
-}
 
 // @public
 export interface ReadFailureDefect {
@@ -3675,17 +3295,6 @@ export interface RecordPermissionDeniedOptions {
     readonly timestamp: Date;
     readonly writer: AuditWriter;
 }
-
-// @public (undocumented)
-export type RectType = z.infer<typeof RectTypeSchema>;
-
-// @public
-export const RectTypeSchema: z.ZodObject<{
-    x: z.ZodNumber;
-    y: z.ZodNumber;
-    width: z.ZodNumber;
-    height: z.ZodNumber;
-}, z.core.$strip>;
 
 // @public
 export function redactArgs(args: Record<string, unknown>, options?: RedactArgsOptions): string;
@@ -4353,16 +3962,6 @@ export const RestrictionsSchema: z.ZodObject<{
     urlsDeny: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
 
-// @public (undocumented)
-export type RgbType = z.infer<typeof RgbTypeSchema>;
-
-// @public
-export const RgbTypeSchema: z.ZodObject<{
-    r: z.ZodNumber;
-    g: z.ZodNumber;
-    b: z.ZodNumber;
-}, z.core.$strip>;
-
 // @public
 export const RISK_CLASSES: readonly ["read", "write", "delete", "send", "execute", "system-change"];
 
@@ -4466,21 +4065,6 @@ export interface SeekCancellableApprovalOptions extends SeekApprovalOptions {
 }
 
 // @public
-export type Selector = {
-    type: 'id';
-    value: string;
-} | {
-    type: 'name';
-    value: string;
-} | {
-    type: 'index';
-    value: number;
-} | {
-    type: 'whose';
-    predicate: Record<string, unknown>;
-};
-
-// @public
 export function selectProbedProperties(manifest: AppManifest, resource: Resource, skipProperties: readonly string[]): {
     read: string[];
     skipped: SkippedProperty[];
@@ -4552,16 +4136,6 @@ export type SkipReason = 'file' | 'references' | 'heavy' | 'excluded' | 'unsuppo
 export type SpecialOperation = string;
 
 // @public
-export interface SpecifierStep {
-    // (undocumented)
-    kind: 'app' | 'collection' | 'property';
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    selector?: Selector;
-}
-
-// @public
 export function splitIdentifierWords(identifier: string): string[];
 
 // @public
@@ -4575,9 +4149,6 @@ export interface StaticApprovalProviderOptions {
 
 // @public
 export function strictestPolicyDecision(a: PolicyDecision, b: PolicyDecision): PolicyDecision;
-
-// @public
-export const stringCoercer: TypeCoercer<string>;
 
 // @public
 export function suggestPermissions(requested: string, known: readonly string[], maxDistance?: number): string[];
@@ -4614,19 +4185,7 @@ export const TccEntitlementSchema: z.ZodEnum<{
 }>;
 
 // @public
-export function toJsonSchema(schema: z.ZodType, options?: JsonSchemaOptions): JsonSchema7Type;
-
-// @public
-export function toJsonSchemaWithDefinitions(schema: z.ZodType, name: string): JsonSchema7Type;
-
-// @public
 export function tokenizeIntent(intent: string): string[];
-
-// @public
-export interface TypeCoercer<T> {
-    fromJxa(value: unknown): T;
-    toJxa(value: T): string;
-}
 
 // @public
 export interface UncheckedKinds {
@@ -4814,9 +4373,6 @@ export function writeNullabilityResults(manifestPath: string, merged: Nullabilit
 
 // @public
 export function writeProbeResults(manifestPath: string, result: AppProbeResult): Promise<void>;
-
-// @public
-export function writeSdk(result: GenerateSdkResult, outDir: string): Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 

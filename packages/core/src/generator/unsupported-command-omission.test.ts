@@ -7,8 +7,7 @@
  *
  * The manifest keeps the command, with its evidence; route resolution
  * and every generator leave it out: routes and the permissions derived from
- * them, capabilities, the contract, the HTTP client SDK, the CLI plugin, and
- * the legacy SDK generator. An MCP adapter names its tools from the contract's
+ * them, capabilities, the contract, the HTTP client SDK and the CLI plugin. An MCP adapter names its tools from the contract's
  * operations, so a command the contract leaves out has no tool either. The embedded manifest keeps the
  * marker, so the omission stays auditable.
  *
@@ -32,7 +31,6 @@ import { parseManifestYaml } from '../manifest/loader.js'
 import { resolveManifestRoutes } from '../manifest/route.js'
 import type { AppManifest } from '../manifest/schemas/app.js'
 import { listKnownPermissions } from '../permissions/suggest.js'
-import { generateSdk } from './generate.js'
 import { generateConsolidatedPackages } from './orchestrate.js'
 import { callableResourceCommand, callableSurfaceIssues } from '../manifest/callable-commands.js'
 import { appCommandEntries, resourceCommandEntries } from './surface.js'
@@ -187,16 +185,6 @@ describe('a command marked unsupported', () => {
         'listSpeakers',
       ])
       expect(appCommandEntries(viewer(mark))).toEqual([])
-    })
-
-    it('is left out of the legacy SDK', () => {
-      // The legacy SDK spells an application command as a method of the app class.
-      const mentions = (manifest: AppManifest): boolean =>
-        generateSdk(manifest, { outDir: 'out', packageName: 'legacy-viewer' }).files.some((file) =>
-          file.content.includes('openURL')
-        )
-      expect(mentions(viewer(undefined))).toBe(true)
-      expect(mentions(viewer(mark))).toBe(false)
     })
 
     it('stays in the embedded manifest with its marker', () => {

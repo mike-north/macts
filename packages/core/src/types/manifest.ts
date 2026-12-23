@@ -22,8 +22,6 @@ export type {
   // Enum types
   EnumValue,
   Enum,
-  // Inheritance types
-  Inheritance,
   // Command types
   CommandScope,
   CommandParameter,
