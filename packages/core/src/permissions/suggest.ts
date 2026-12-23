@@ -112,9 +112,16 @@ export function findCaseOnlyMismatch(
  *
  * @param requested - The permission string the caller supplied.
  * @param known - The permissions the app defines (see {@link listKnownPermissions}).
+ * @param maxDistance - The largest edit distance still counted as close; defaults
+ *   to the distance used for "Did you mean" hints. Pass a smaller value to ask
+ *   only for near-certain typos.
  * @returns Up to three suggestions; empty when nothing is close enough.
  */
-export function suggestPermissions(requested: string, known: readonly string[]): string[] {
+export function suggestPermissions(
+  requested: string,
+  known: readonly string[],
+  maxDistance: number = MAX_EDIT_DISTANCE
+): string[] {
   const folded = requested.toLowerCase()
   const app = appSegment(folded)
 
@@ -128,7 +135,7 @@ export function suggestPermissions(requested: string, known: readonly string[]):
         distance: editDistance(folded, candidateFolded),
       }
     })
-    .filter((entry) => entry.caseOnly || entry.distance <= MAX_EDIT_DISTANCE)
+    .filter((entry) => entry.caseOnly || entry.distance <= maxDistance)
     .sort((a, b) => {
       if (a.caseOnly !== b.caseOnly) {
         return a.caseOnly ? -1 : 1

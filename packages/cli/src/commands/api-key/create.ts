@@ -142,6 +142,19 @@ export class ApiKeyCreateCommand extends Command {
       const declaredOnly = manifests.flatMap((manifest) =>
         Object.values(manifest.permissions ?? {}).flatMap((coarse) => Object.values(coarse).flat())
       )
+      const typos = permissions.flatMap((p) =>
+        likelyTypo(p, known, permissionsSection, declaredOnly)
+      )
+      if (typos.length > 0) {
+        this.context.stderr.write(
+          formatter.formatError(
+            `${typos.join('\n')}\nA permission no route requires would never authorize anything. ` +
+              'Use the intended permission. If a newer app version added it, upgrade macts, or pass ' +
+              "that app's current manifest with --manifest."
+          ) + '\n'
+        )
+        return 1
+      }
       for (const warning of unknownPermissionWarnings(
         permissions,
         known,
@@ -211,6 +224,46 @@ async function discoverManifests(): Promise<AppManifest[]> {
   return (await loadManifestsFromDir(manifestsDir)).manifests
 }
 
+/** The largest edit distance at which an unknown permission is treated as a typo, not a new route. */
+const TYPO_DISTANCE = 2
+
+/**
+ * A rejection message when `permission` is for a known app, matches no route
+ * of it, and is within a couple of edits of one that does: a typo, which would
+ * mint a key that can never authorize the call it was meant for. Anything
+ * further from every known permission is only warned about (see
+ * {@link unknownPermissionWarnings}), since a later app version may add it.
+ */
+function likelyTypo(
+  permission: string,
+  known: string[],
+  permissionsSection: PermissionsSection | undefined,
+  declaredInPermissionsMap: string[]
+): string[] {
+  const parsed = parsePermission(permission)
+  if (
+    declaredInPermissionsMap.includes(permission) ||
+    !known.some((k) => k.split(':')[0] === parsed.app) ||
+    known.includes(permission) ||
+    parsed.resource === '*' ||
+    parsed.operation === '*' ||
+    isPureCoarseOperation(parsed.operation) ||
+    permissionsSection?.[parsed.resource]?.[parsed.operation] !== undefined
+  ) {
+    return []
+  }
+  const close = suggestPermissions(
+    permission,
+    known.filter((k) => !k.includes('*')),
+    TYPO_DISTANCE
+  )
+  return close.length === 0
+    ? []
+    : [
+        `"${permission}" is not a permission any known ${parsed.app} route requires. Did you mean ${close.map((c) => `"${c}"`).join(', ')}?`,
+      ]
+}
+
 /**
  * Warnings for well-formed permissions of a known app that no route of that
  * app requires. They are not errors: a later app version may add the route.
@@ -222,7 +275,7 @@ async function discoverManifests(): Promise<AppManifest[]> {
  * (`read`, `write`), and any operation that is a key of the `--manifest`
  * permissions map for its resource. `create` and `delete` are coarse names but
  * also real command operations, so without such a key they are checked like
- * any other operation. Apps without a known manifest cannot be judged.
+ * any other operation. Apps without a known manifest cannot be judged, so they only get a warning saying so.
  */
 function unknownPermissionWarnings(
   permissions: string[],
@@ -233,6 +286,12 @@ function unknownPermissionWarnings(
   const knownApps = new Set(known.map((p) => p.split(':')[0]))
   return permissions.flatMap((permission) => {
     const parsed = parsePermission(permission)
+    if (knownApps.size > 0 && !knownApps.has(parsed.app)) {
+      return [
+        `"${permission}" is for the app "${parsed.app}", which has no manifest macts can read, ` +
+          'so its permissions cannot be checked. Check the app name.',
+      ]
+    }
     if (
       !knownApps.has(parsed.app) ||
       known.includes(permission) ||
@@ -243,7 +302,10 @@ function unknownPermissionWarnings(
     ) {
       return []
     }
-    const suggestions = suggestPermissions(permission, known)
+    const suggestions = suggestPermissions(
+      permission,
+      known.filter((k) => !k.includes('*'))
+    )
     const hint =
       suggestions.length > 0 ? ` Closest: ${suggestions.map((s) => `"${s}"`).join(', ')}.` : ''
     if (declaredInPermissionsMap.includes(permission)) {

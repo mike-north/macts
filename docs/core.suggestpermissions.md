@@ -11,7 +11,11 @@ Only permissions of the same app (compared case-insensitively) are considered. A
 **Signature:**
 
 ```typescript
-declare function suggestPermissions(requested: string, known: readonly string[]): string[]
+declare function suggestPermissions(
+  requested: string,
+  known: readonly string[],
+  maxDistance?: number
+): string[]
 ```
 
 ## Parameters
@@ -53,6 +57,19 @@ readonly string\[\]
 </td><td>
 
 The permissions the app defines (see [listKnownPermissions()](./core.listknownpermissions.md)<!-- -->).
+
+</td></tr>
+<tr><td>
+
+maxDistance
+
+</td><td>
+
+number
+
+</td><td>
+
+_(Optional)_ The largest edit distance still counted as close; defaults to the distance used for "Did you mean" hints. Pass a smaller value to ask only for near-certain typos.
 
 </td></tr>
 </tbody></table>
