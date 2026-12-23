@@ -1,5 +1,5 @@
 /**
- * Sharing the host's `clipanion` and `typanion` with installed plugins.
+ * Sharing the host's `clipanion`, `typanion` and `@macts/cli` with installed plugins.
  *
  * App packages declare `clipanion` and `typanion` as optional peer
  * dependencies, so `npm install` into the managed plugins directory does not
@@ -16,20 +16,27 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SHARED_PACKAGES = ['clipanion', 'typanion'] as const
+const SHARED_PACKAGES = ['clipanion', 'typanion', '@macts/cli'] as const
 
 /**
  * Find the directory of the host's copy of a package, or null if unresolvable.
  */
-function findHostPackageDir(name: string): string | null {
-  let entry: string
-  try {
-    entry = createRequire(import.meta.url).resolve(name)
-  } catch {
-    return null
+function findHostPackageDir(name: string, from: string[]): string | null {
+  let dir: string | null = null
+  for (const base of from) {
+    try {
+      dir = dirname(createRequire(base).resolve(name))
+      break
+    } catch {
+      // Try the next place to resolve from.
+    }
   }
-  let dir = dirname(entry)
+  // The CLI itself may not resolve its own name; it is the package that
+  // contains this file.
+  dir ??= name === '@macts/cli' ? dirname(fileURLToPath(import.meta.url)) : null
+  if (dir === null) return null
   for (;;) {
     const manifest = join(dir, 'package.json')
     if (existsSync(manifest)) {
@@ -68,7 +75,11 @@ export function linkHostDependencies(pluginsNodeModules: string): void {
   for (const name of SHARED_PACKAGES) {
     const target = join(pluginsNodeModules, name)
     if (existsSync(target)) continue
-    const hostDir = findHostPackageDir(name)
+    // typanion is a peer of clipanion, so it may only resolve from there.
+    const clipanionDir =
+      name === 'typanion' ? findHostPackageDir('clipanion', [import.meta.url]) : null
+    const from = [import.meta.url, ...(clipanionDir ? [join(clipanionDir, 'package.json')] : [])]
+    const hostDir = findHostPackageDir(name, from)
     if (!hostDir) continue
     try {
       mkdirSync(dirname(target), { recursive: true })
