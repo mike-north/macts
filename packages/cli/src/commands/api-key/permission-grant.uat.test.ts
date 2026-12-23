@@ -300,6 +300,22 @@ describe('macts api-key create (UAT): permission grammar and case', () => {
     expect(result.stdout).not.toContain('API Key:')
   })
 
+  it('suggests a concrete permission, never a wildcard, for a typo', async () => {
+    const result = await runCli([
+      'api-key',
+      'create',
+      '--name',
+      'typo-wildcard',
+      '--permission',
+      'calendar:events:ls',
+      '--manifest',
+      join(repoRoot, 'manifests/calendar/app.yaml'),
+    ])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('Did you mean "calendar:events:list"?')
+    expect(result.stderr).not.toContain('*')
+  })
+
   it('accepts a correctly cased permission without warning', async () => {
     const result = await runCli([
       'api-key',

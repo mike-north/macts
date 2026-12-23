@@ -112,7 +112,9 @@ export class ApiKeyCreateCommand extends Command {
         permissionsSection = manifest.permissions
         manifests = [manifest]
       } else {
-        manifests = await discoverManifests()
+        manifests = await discoverManifests(permissions, (message) => {
+          this.context.stderr.write(`warning: ${message}\n`)
+        })
       }
       const known = manifests.flatMap((manifest) => listKnownPermissions(manifest))
 
@@ -143,7 +145,9 @@ export class ApiKeyCreateCommand extends Command {
       const declaredOnly = manifests.flatMap((manifest) =>
         Object.values(manifest.permissions ?? {}).flatMap((coarse) => Object.values(coarse).flat())
       )
-      const typos = permissions.flatMap((p) => likelyTypo(p, known, permissionsSection))
+      const typos = permissions.flatMap((p) =>
+        likelyTypo(p, known, permissionsSection, declaredOnly)
+      )
       if (typos.length > 0) {
         this.context.stderr.write(
           formatter.formatError(
@@ -214,17 +218,36 @@ function formatResult(result: CreateApiKeyResult): object {
  * manifests directory exists or it cannot be read, no manifests are known and
  * key creation proceeds on the grammar alone.
  */
-async function discoverManifests(): Promise<AppManifest[]> {
+async function discoverManifests(
+  requested: string[],
+  warn: (message: string) => void
+): Promise<AppManifest[]> {
   const manifestsDir = resolveManifestsDir()
   const fromDir = manifestsDir === null ? [] : (await loadManifestsFromDir(manifestsDir)).manifests
+  const knownFromDir = new Set(fromDir.flatMap((m) => listKnownPermissions(m)))
+  // Installed apps are consulted only when a requested permission is not
+  // already known: loading them imports their server packages, which is slow
+  // and needlessly runs their code when the directory already settles it.
+  const needsInstalled = requested.some(
+    (p) => isValidPermission(p) && !p.includes('*') && !knownFromDir.has(p)
+  )
+  if (!needsInstalled) {
+    return fromDir
+  }
   // A normal install has no manifests directory; the installed apps carry
-  // their own manifests, and those are what the host serves.
-  const installed = await loadInstalledApps().catch(() => undefined)
-  const seen = new Set(fromDir.flatMap((m) => listKnownPermissions(m).map((p) => p.split(':')[0])))
-  return [
-    ...fromDir,
-    ...(installed?.loaded ?? []).filter((a) => !seen.has(a.app)).map((a) => a.manifest),
-  ]
+  // their own manifests, and those are what the host serves. Both sources
+  // count, so a stale directory manifest cannot hide an installed route.
+  try {
+    const installed = await loadInstalledApps()
+    return [...fromDir, ...installed.loaded.map((a) => a.manifest)]
+  } catch (error) {
+    warn(
+      `could not read the installed apps to check permissions: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+    return fromDir
+  }
 }
 
 /** The largest edit distance at which an unknown permission is treated as a typo, not a new route. */
@@ -240,10 +263,12 @@ const TYPO_DISTANCE = 2
 function likelyTypo(
   permission: string,
   known: string[],
-  permissionsSection: PermissionsSection | undefined
+  permissionsSection: PermissionsSection | undefined,
+  declaredInPermissionsMap: string[]
 ): string[] {
   const parsed = parsePermission(permission)
   if (
+    declaredInPermissionsMap.includes(permission) ||
     !known.some((k) => k.split(':')[0] === parsed.app) ||
     known.includes(permission) ||
     parsed.resource === '*' ||
@@ -253,7 +278,11 @@ function likelyTypo(
   ) {
     return []
   }
-  const close = suggestPermissions(permission, known, TYPO_DISTANCE)
+  const close = suggestPermissions(
+    permission,
+    known.filter((k) => !k.includes('*')),
+    TYPO_DISTANCE
+  )
   return close.length === 0
     ? []
     : [
