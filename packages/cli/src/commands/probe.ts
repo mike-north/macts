@@ -452,7 +452,8 @@ export class ProbeCommand extends Command {
   }
 
   private resolveManifestPath(): string | null {
-    const dir = resolveManifestsDir(this.manifestsDir)
+    // Probe writes results back, so never target the copy bundled in the package.
+    const dir = resolveManifestsDir(this.manifestsDir, { writable: true })
     if (!dir) return null
     const candidate = path.join(dir, this.app, 'app.yaml')
     return fs.existsSync(candidate) ? candidate : null

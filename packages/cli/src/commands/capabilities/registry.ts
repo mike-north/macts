@@ -11,6 +11,32 @@ import * as fs from 'node:fs'
 import { loadCapabilityRegistry, type CapabilityRegistry } from '@macts/core'
 
 /**
+ * The manifests directory bundled into the published package (`dist/manifests`).
+ *
+ * @returns The absolute path of the bundled directory (it may not exist when
+ * running from source)
+ * @internal
+ */
+export function bundledManifestsDir(): string {
+  return path.resolve(import.meta.dirname, 'manifests')
+}
+
+/**
+ * Does the directory hold at least one `<app>/app.yaml`? An empty or unrelated
+ * `manifests/` directory (for example in the working directory) must not hide
+ * the bundled catalog.
+ */
+function hasManifests(dir: string): boolean {
+  try {
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .some((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'app.yaml')))
+  } catch {
+    return false
+  }
+}
+
+/**
  * Candidate manifests-directory locations, in priority order. Mirrors the
  * resolution strategy the root `--serve` command uses for a single manifest, so
  * discovery works whether run from the repo, an installed CLI, or via tsx.
@@ -31,7 +57,7 @@ export function manifestsDirCandidates(explicit?: string): string[] {
   candidates.push(path.join(os.homedir(), '.macts', 'manifests'))
   // 3. Manifests bundled into the published package (dist/manifests), which is
   // what an npm install has. Every built chunk lives directly in dist/.
-  candidates.push(path.resolve(import.meta.dirname, 'manifests'))
+  candidates.push(bundledManifestsDir())
   // 4. Relative to the built CLI inside the repo (packages/cli/dist/...).
   candidates.push(path.resolve(import.meta.dirname, '../../../manifests'))
   // 5. Relative to source (packages/cli/src/commands/capabilities/...).
@@ -40,14 +66,26 @@ export function manifestsDirCandidates(explicit?: string): string[] {
 }
 
 /**
- * Resolve the first existing manifests directory from the candidate list.
+ * Resolve the first usable manifests directory from the candidate list.
+ *
+ * An explicit override is used as long as it is a directory. Implicit
+ * candidates must contain at least one `<app>/app.yaml`.
  *
  * @param explicit - Optional explicit override
+ * @param options - `writable: true` skips the bundled copy inside the installed
+ * package, for commands that write back to the manifest
  * @returns The resolved directory, or `null` if none exist
  */
-export function resolveManifestsDir(explicit?: string): string | null {
+export function resolveManifestsDir(
+  explicit?: string,
+  options: { writable?: boolean } = {}
+): string | null {
+  const explicitDir = explicit ? path.resolve(explicit) : undefined
   for (const dir of manifestsDirCandidates(explicit)) {
-    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+    if (options.writable && dir === bundledManifestsDir()) continue
+    if (dir === explicitDir) {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir
+    } else if (hasManifests(dir)) {
       return dir
     }
   }
