@@ -29,7 +29,14 @@ path for agents that need to work with macOS applications repeatedly:
 npm install -g @macts/cli
 ```
 
-### 2. Start the local API server
+### 2. Install an app and start the local API server
+
+The server only serves apps whose server package is installed, so install the Calendar app first
+(without this step SDK calls fail with a `TransportError` about a protocol mismatch):
+
+```bash
+macts mcp install calendar
+```
 
 ```bash
 macts service install   # install as a background service (auto-starts on login)
@@ -44,8 +51,9 @@ macts --serve --port 9000  # start on a custom port
 ```
 
 This starts a local HTTP server at `http://localhost:8372` that routes calls to macOS applications.
-It serves every app whose server package is installed (`macts mcp install calendar`), and lists at
-startup any installed app it cannot serve.
+It serves every app whose server package is installed, and lists at startup any installed app it
+cannot serve. If you used `--port`, pass the matching `baseUrl` to the SDK client below (the default
+is `http://localhost:8372`).
 
 ### 3. Create a scoped API key
 
@@ -80,8 +88,12 @@ const client = new CalendarClient({
 const calendars = await client.calendars.list()
 console.log(calendars.items)
 
-// Create an event
+// Create an event. A calendar has no separate id field: its `name` is its identifier,
+// so pass the calendar's name as `calendarId`.
+const calendarId = calendars.items[0]?.name
+if (!calendarId) throw new Error('No calendars found')
 const event = await client.events.create({
+  calendarId,
   summary: 'Team Meeting',
   startDate: new Date('2026-02-17T10:00:00'),
   endDate: new Date('2026-02-17T11:00:00'),
