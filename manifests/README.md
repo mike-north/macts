@@ -1507,21 +1507,9 @@ When a dictionary's text names the mechanism, rewrite it to say what the app doe
 
 The rule and its list of terms are defined once, in [`mechanism-terms.ts`](../packages/core/src/manifest/mechanism-terms.ts).
 
-## JSON Schema
+## Schema Definition
 
-A JSON Schema representation of the manifest format is available at [`app-manifest.schema.json`](./app-manifest.schema.json).
-
-**Note:** The current JSON Schema generation from Zod schemas is incomplete. For the authoritative schema definition, refer to the Zod schemas in [`../packages/core/src/manifest/schemas/`](../packages/core/src/manifest/schemas/).
-
-To regenerate the JSON Schema:
-
-```bash
-node --input-type=module -e "
-import { AppManifestSchema, toJsonSchemaWithDefinitions } from './packages/core/dist/index.js';
-const schema = toJsonSchemaWithDefinitions(AppManifestSchema, 'AppManifest');
-console.log(JSON.stringify(schema, null, 2));
-" > manifests/app-manifest.schema.json
-```
+The Zod schemas in [`../packages/core/src/manifest/schemas/`](../packages/core/src/manifest/schemas/) are the authoritative definition of the manifest format. `loadManifest` and `parseManifestYaml` in `@macts/core` validate a manifest against them.
 
 ## Complete Example
 

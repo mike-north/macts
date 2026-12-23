@@ -22,17 +22,11 @@ export const VERSION = '0.0.0'
 export * from './manifest/index.js'
 export type * from './types/manifest.js'
 
-// SDEF parser and types
-export * from './sdef/index.js'
-
 // JXA bridge
 export * from './jxa/index.js'
 
 // Executor seam (provider-supplied operation execution)
 export * from './execution/index.js'
-
-// Standardized types
-export * from './types/standardized.js'
 
 // Generator
 export * from './generator/index.js'

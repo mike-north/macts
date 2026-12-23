@@ -15,7 +15,6 @@ export * from './evidence.js'
 export * from './property.js'
 export * from './resource.js'
 export * from './enum.js'
-export * from './inheritance.js'
 
 // Structural schemas
 export * from './command.js'

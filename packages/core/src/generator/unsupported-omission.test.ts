@@ -4,7 +4,7 @@
  *
  * The manifest keeps a property the app's dictionary declares but the app
  * cannot provide, with the evidence; every generated surface (the contract,
- * the legacy SDK types, the capability input schemas, the shared
+ * the HTTP SDK types, the capability input schemas, the shared
  * create input, and the CLI plugin) leaves it out, on input and output alike.
  *
  * Fields are read structurally (see `./test-support/surface-fields.ts`), not by
@@ -151,7 +151,7 @@ describe('a fixture with properties marked unsupported', () => {
     expect(fieldsOf(lists, 'contract tagRecordType', 'Tag')).toEqual(['name'])
   })
 
-  it('leaves them out of the legacy SDK types and schemas', () => {
+  it('leaves them out of the HTTP SDK types and schemas', () => {
     // The root read type re-exports the contract; only raw schemas retain the legacy id alias.
     expect(fieldsOf(lists, 'SDK interface Note', 'Note')).toEqual([
       'uid',
