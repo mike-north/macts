@@ -686,7 +686,7 @@ describe('createNativeExecutor', () => {
   })
 
   // Resolution within the native conversion scope is covered in
-  // native-resolution.test.ts.
+  // native-resolution.macos.test.ts.
   describe('reference resolution', () => {
     it('fails a selector reference with InternalError and runs no automation', async () => {
       const run = mockRun()

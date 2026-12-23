@@ -37,6 +37,10 @@
       "{workspaceRoot}/scripts/generate-api-docs.mjs",
       "{workspaceRoot}/packages/*/.macts-generated.json",
       "{workspaceRoot}/packages/*/.gitattributes",
+      "{workspaceRoot}/vitest.platform.ts",
+      {
+        "env": "MACTS_TEST_PLATFORM"
+      },
       {
         "env": "MACTS_LIVE_APPS"
       },

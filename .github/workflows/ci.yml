@@ -6,6 +6,13 @@ on:
       - main
   pull_request:
 
+# Nx 20 keeps a SQLite index of its cache outside .nx/cache, named for the machine id,
+# so a cache restored onto a fresh runner would hold artifacts Nx refuses to use. The legacy
+# file cache is self-contained in .nx/cache, so a restored directory hits on any runner.
+# Nx 21 removes it: when upgrading, restore .nx/workspace-data too and pin the machine id.
+env:
+  NX_DB_CACHE: 'false'
+
 # A new push to a pull request supersedes that pull request's earlier run, so
 # the earlier run is cancelled instead of holding a runner. Pushes to main are
 # never superseded: each gets a group of its own (its run id), because a shared
@@ -18,8 +25,12 @@ concurrency:
 jobs:
   build:
     name: build (node ${{ matrix.node-version }})
-    runs-on: macos-latest
+    # Linux: faster to start and far cheaper than macOS. Everything that truly
+    # needs macOS (osascript, macOS path aliases) lives in `*.macos.test.ts`
+    # files, which the `test-macos` job below runs. See vitest.platform.ts.
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         # 22.13.0 pins the supported floor (engines.node): the first release that
         # loads node:sqlite without a flag. The others track current majors.
@@ -32,6 +43,7 @@ jobs:
         uses: pnpm/action-setup@v4
 
       - name: Setup Node.js
+        id: setup-node
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -39,6 +51,21 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Runners start empty, so without this every run rebuilds, lints and tests
+      # everything. Nx replays a task from this cache when its inputs are
+      # unchanged. Every run restores the newest cache that main saved (a cache
+      # saved on main is readable from any branch); only pushes to main save, so
+      # pull requests never churn the repository's cache quota.
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-
 
       - name: Build
         run: pnpm build
@@ -49,12 +76,16 @@ jobs:
       - name: Verify packed subpath types
         run: pnpm test:packed-subpaths
 
+      # The next three checks do not depend on the Node version or the OS, so
+      # they run once (node 24) instead of on every matrix leg.
+      #
       # Guard against committed generated artifacts drifting from the generator.
       # Regenerates every package from its manifest and fails if the working tree
       # changes — committed output must exactly match a fresh regeneration. It
       # also re-extracts every package's public API and regenerates the API
       # reference pages under docs/, so a stale page, or a missing one, fails here.
       - name: Generated artifacts are up to date
+        if: matrix.node-version == 24
         run: pnpm generate:check
 
       - name: Typecheck
@@ -72,6 +103,7 @@ jobs:
         run: pnpm test:types
 
       - name: Format check
+        if: matrix.node-version == 24
         run: pnpm format:check
 
       # macts is intentionally pre-1.0. Changesets can reach a major bump with
@@ -79,4 +111,61 @@ jobs:
       # fixed versioning then spreads it to every package. Catch that here
       # rather than in a "Version Packages" PR nobody expected.
       - name: Release plan stays below 1.0
+        if: matrix.node-version == 24
         run: pnpm release:plan-check
+
+      - name: Save Nx cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .nx/cache
+          key: ${{ steps.nx-cache.outputs.cache-primary-key }}
+
+  # The tests that need a real macOS (`*.macos.test.ts`): the osascript-based
+  # JXA executor and native codec, macOS path aliasing, and so on. Everything
+  # else is tested on Linux above. Only the macOS-only files run here; a build
+  # is still needed because they load built output.
+  test-macos:
+    name: test (macOS, node 24)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        id: setup-node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Runners start empty, so without this every run rebuilds, lints and tests
+      # everything. Nx replays a task from this cache when its inputs are
+      # unchanged. Every run restores the newest cache that main saved (a cache
+      # saved on main is readable from any branch); only pushes to main save, so
+      # pull requests never churn the repository's cache quota.
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-
+
+      - name: Test (macOS-only files)
+        run: pnpm test:macos
+
+      - name: Save Nx cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .nx/cache
+          key: ${{ steps.nx-cache.outputs.cache-primary-key }}
