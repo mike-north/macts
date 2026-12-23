@@ -10,8 +10,15 @@ on:
 # so a cache restored onto a fresh runner would hold artifacts Nx refuses to use. The legacy
 # file cache is self-contained in .nx/cache, so a restored directory hits on any runner.
 # Nx 21 removes it: when upgrading, restore .nx/workspace-data too and pin the machine id.
+#
+# The legacy cache also stamps each artifact with the machine id it was built on and refuses
+# ("Invalid Cache Directory ... not generated on this machine") any other. Every runner has a
+# new id, so that check would fail every restored cache. Trusting it is safe here: Nx hashes
+# the inputs, and only pushes to main save a cache (pull requests only restore), so a restored
+# directory holds only what main's own CI produced.
 env:
   NX_DB_CACHE: 'false'
+  NX_REJECT_UNKNOWN_LOCAL_CACHE: '0'
 
 # A new push to a pull request supersedes that pull request's earlier run, so
 # the earlier run is cancelled instead of holding a runner. Pushes to main are
