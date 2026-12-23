@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 
 import { join } from 'node:path'
 import { getPluginsDir, getPluginsPackageJson, getPluginsNodeModules } from './paths.js'
 import { invalidatePluginCache } from './cache.js'
+import { INFRASTRUCTURE_PACKAGES } from './infrastructure.js'
 
 /**
  * Pattern for valid CLI plugin package names.
@@ -24,11 +25,6 @@ const PLUGIN_PACKAGE_PATTERN = /^@macts\/([a-z0-9-]+)$/
  * actual app name is present (rejecting a bare `@macts/-server`).
  */
 const SERVER_PLUGIN_PACKAGE_PATTERN = /^@macts\/([a-z0-9-]+)-server$/
-
-/**
- * Infrastructure packages that are not CLI plugins.
- */
-const INFRASTRUCTURE_PACKAGES = new Set(['core', 'api', 'cli', 'mcp'])
 
 /**
  * Pattern for valid version specifiers.

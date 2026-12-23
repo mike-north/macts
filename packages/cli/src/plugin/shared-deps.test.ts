@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { linkHostDependencies } from './shared-deps.js'
+import { findInstalledPluginPackages } from './manager.js'
+
+describe('linkHostDependencies', () => {
+  let nodeModules: string
+
+  beforeEach(() => {
+    nodeModules = join(mkdtempSync(join(tmpdir(), 'macts-shared-deps-')), 'node_modules')
+    mkdirSync(nodeModules, { recursive: true })
+  })
+
+  afterEach(() => {
+    rmSync(join(nodeModules, '..'), { recursive: true, force: true })
+  })
+
+  it("links the host's clipanion and typanion into the plugins tree", () => {
+    linkHostDependencies(nodeModules)
+    for (const name of ['clipanion', 'typanion']) {
+      expect(existsSync(join(nodeModules, name, 'package.json'))).toBe(true)
+    }
+    // One physical copy: the link resolves into the host's tree, not a new install.
+    expect(realpathSync(join(nodeModules, 'clipanion'))).not.toContain(nodeModules)
+  })
+
+  it('leaves a copy the plugins tree already provides alone', () => {
+    mkdirSync(join(nodeModules, 'clipanion'))
+    writeFileSync(join(nodeModules, 'clipanion', 'marker'), 'own')
+    linkHostDependencies(nodeModules)
+    expect(existsSync(join(nodeModules, 'clipanion', 'marker'))).toBe(true)
+  })
+
+  it('does nothing when the plugins node_modules does not exist', () => {
+    const missing = join(nodeModules, 'nope')
+    linkHostDependencies(missing)
+    expect(existsSync(missing)).toBe(false)
+  })
+})
+
+describe('findInstalledPluginPackages', () => {
+  it('skips support packages installed as dependencies of an app package', () => {
+    const root = mkdtempSync(join(tmpdir(), 'macts-infra-'))
+    try {
+      const nodeModules = join(root, 'node_modules')
+      for (const name of ['calendar', 'calendar-server', 'contracts', 'runtime', 'sdk']) {
+        mkdirSync(join(nodeModules, '@macts', name), { recursive: true })
+      }
+      expect(findInstalledPluginPackages(nodeModules)).toEqual(['@macts/calendar'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

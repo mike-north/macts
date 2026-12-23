@@ -8,6 +8,8 @@ import type {
 } from './types.js'
 import { readPluginCache, writePluginCache, type CachedPlugin } from './cache.js'
 import { findInstalledPluginPackages, getPluginResolutionPath } from './manager.js'
+import { INFRASTRUCTURE_PACKAGES } from './infrastructure.js'
+import { linkHostDependencies } from './shared-deps.js'
 import { isRecord, resolvePackageExport, type PackageExportResolution } from './package-exports.js'
 
 /**
@@ -15,11 +17,6 @@ import { isRecord, resolvePackageExport, type PackageExportResolution } from './
  * Plugins must be scoped under @macts/* (excluding infrastructure packages and server packages).
  */
 const PLUGIN_PACKAGE_PATTERN = /^@macts\/([a-z0-9-]+)$/
-
-/**
- * Infrastructure packages that are not CLI plugins.
- */
-const INFRASTRUCTURE_PACKAGES = new Set(['core', 'api', 'cli', 'mcp'])
 
 /**
  * Discover and load all available CLI plugins.
@@ -33,6 +30,11 @@ const INFRASTRUCTURE_PACKAGES = new Set(['core', 'api', 'cli', 'mcp'])
 export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   const plugins: CliPlugin[] = []
   const errors: PluginLoadError[] = []
+
+  // Plugins import clipanion/typanion, which are optional peers and so are
+  // not installed alongside them; share the host's copies.
+  const pluginsPath = getPluginResolutionPath()
+  if (pluginsPath) linkHostDependencies(pluginsPath)
 
   // Try to use cached plugin list (fast path)
   const cached = readPluginCache()
