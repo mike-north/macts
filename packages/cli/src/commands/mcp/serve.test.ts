@@ -108,10 +108,18 @@ describe('McpServeCommand', () => {
   it('signals background readiness only after daemon.start resolves', async () => {
     vi.stubEnv('MACTS_INTERNAL_MCP_START', '1')
     let release: (() => void) | undefined
+    let started: () => void = () => undefined
+    // Resolves when the command reaches the controlled daemon, however long
+    // host loading takes: polling with a short timeout failed on a loaded
+    // runner and left the command to send its readiness into the next test.
+    const daemonStarted = new Promise<void>((resolve) => {
+      started = resolve
+    })
     startDaemon.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
           release = resolve
+          started()
         })
     )
     const send = vi.fn().mockReturnValue(true)
@@ -119,9 +127,8 @@ describe('McpServeCommand', () => {
     const streams = createMockStreams()
     const run = cli.run(['mcp', 'serve'], streams)
     // Host loading is asynchronous; wait until it reaches the controlled daemon.
-    await vi.waitFor(() => {
-      expect(startDaemon).toHaveBeenCalledOnce()
-    })
+    await daemonStarted
+    expect(startDaemon).toHaveBeenCalledOnce()
     expect(send).not.toHaveBeenCalled()
     expect(process.env['MACTS_INTERNAL_MCP_START']).toBeUndefined()
     release?.()
