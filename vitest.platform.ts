@@ -21,7 +21,7 @@ export function platformConfig() {
     test: {
       passWithNoTests: true,
       // Hosted Linux runners have two cores and run several Nx tasks at once, so a test
-      // that takes about a second locally can pass 5 s there. This matches the root config.
+      // that takes about a second locally can pass 5 s there. The root vitest.config.ts is not read by packages.
       testTimeout: 20000,
       hookTimeout: 20000,
       include: macosOnly ? ['src/**/*.macos.test.ts'] : configDefaults.include,
