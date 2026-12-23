@@ -64,6 +64,15 @@ describe('linkHostDependencies', () => {
     expect(existsSync(join(elsewhere, 'clipanion'))).toBe(false)
   })
 
+  it('does not write when the plugins directory itself is a symlink', () => {
+    const elsewhere = join(nodeModules, '..', 'elsewhere')
+    mkdirSync(join(elsewhere, 'node_modules'), { recursive: true })
+    const pluginsDir = join(nodeModules, '..', 'plugins-link')
+    symlinkSync(elsewhere, pluginsDir, 'dir')
+    linkHostDependencies(join(pluginsDir, 'node_modules'))
+    expect(existsSync(join(elsewhere, 'node_modules', 'clipanion'))).toBe(false)
+  })
+
   it('does not write through a symlinked @macts scope', () => {
     const elsewhere = join(nodeModules, '..', 'elsewhere')
     mkdirSync(elsewhere)

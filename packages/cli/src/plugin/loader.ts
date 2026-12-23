@@ -40,11 +40,12 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   // A cache that lists fewer packages than are installed was written while a
   // plugin failed to load; rediscover so a repaired plugin is not hidden.
   const cached = readPluginCache()
+  const installedPackages = findInstalledPluginPackages()
   const cachedNames = new Set(cached?.map((entry) => entry.packageName))
-  if (cached && findInstalledPluginPackages().every((name) => cachedNames.has(name))) {
+  if (cached && installedPackages.every((name) => cachedNames.has(name))) {
     // Load plugins from cache
     for (const entry of cached) {
-      const result = await loadPlugin(entry.packageName)
+      const result = await loadPreparedPlugin(entry.packageName)
       if (result.success) {
         plugins.push(result.plugin)
       } else {
@@ -59,12 +60,12 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   }
 
   // Cache miss - scan plugins directory (slow path)
-  const packageNames = findInstalledPluginPackages()
+  const packageNames = installedPackages
 
   const cacheEntries: CachedPlugin[] = []
 
   for (const packageName of packageNames) {
-    const result = await loadPlugin(packageName)
+    const result = await loadPreparedPlugin(packageName)
     if (result.success) {
       plugins.push(result.plugin)
       cacheEntries.push({
@@ -96,6 +97,16 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
  * @public
  */
 export async function loadPlugin(packageName: string): Promise<LoadPluginResult> {
+  const pluginsPath = getPluginResolutionPath()
+  if (pluginsPath) linkHostDependencies(pluginsPath)
+  return loadPreparedPlugin(packageName)
+}
+
+/**
+ * Load a plugin whose shared dependencies have already been prepared, so a
+ * discovery pass prepares the plugins directory once rather than per plugin.
+ */
+async function loadPreparedPlugin(packageName: string): Promise<LoadPluginResult> {
   // Validate package name
   const match = PLUGIN_PACKAGE_PATTERN.exec(packageName)
   const name = match?.[1]
@@ -110,7 +121,6 @@ export async function loadPlugin(packageName: string): Promise<LoadPluginResult>
   const pluginsPath = getPluginResolutionPath()
 
   if (pluginsPath) {
-    linkHostDependencies(pluginsPath)
     const resolution = resolveCliEntryUrl(pluginsPath, packageName)
     if (!resolution.found) {
       return { success: false, reason: resolution.reason, error: resolution.error }

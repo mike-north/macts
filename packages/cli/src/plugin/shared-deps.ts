@@ -120,8 +120,10 @@ function isContained(dir: string, root: string): boolean {
  */
 export function linkHostDependencies(pluginsNodeModules: string): void {
   if (!existsSync(pluginsNodeModules)) return
-  // A `node_modules` that is itself a link may lead into another project.
+  // Neither `node_modules` nor the plugins directory that holds it may be a
+  // link, since either could lead into another project.
   if (lstatSafe(pluginsNodeModules)?.isSymbolicLink()) return
+  if (lstatSafe(dirname(pluginsNodeModules))?.isSymbolicLink()) return
   for (const name of SHARED_PACKAGES) {
     const target = join(pluginsNodeModules, name)
     // typanion is a peer of clipanion, so it may only resolve from there.
