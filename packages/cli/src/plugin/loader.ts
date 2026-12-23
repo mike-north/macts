@@ -106,6 +106,7 @@ export async function loadPlugin(packageName: string): Promise<LoadPluginResult>
   const pluginsPath = getPluginResolutionPath()
 
   if (pluginsPath) {
+    linkHostDependencies(pluginsPath)
     const resolution = resolveCliEntryUrl(pluginsPath, packageName)
     if (!resolution.found) {
       return { success: false, reason: resolution.reason, error: resolution.error }

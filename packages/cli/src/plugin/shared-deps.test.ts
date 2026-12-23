@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { linkHostDependencies } from './shared-deps.js'
@@ -31,6 +39,20 @@ describe('linkHostDependencies', () => {
     writeFileSync(join(nodeModules, 'clipanion', 'marker'), 'own')
     linkHostDependencies(nodeModules)
     expect(existsSync(join(nodeModules, 'clipanion', 'marker'))).toBe(true)
+  })
+
+  it('replaces a dangling link left by a removed host installation', () => {
+    symlinkSync(join(nodeModules, 'gone'), join(nodeModules, 'clipanion'), 'junction')
+    linkHostDependencies(nodeModules)
+    expect(existsSync(join(nodeModules, 'clipanion', 'package.json'))).toBe(true)
+  })
+
+  it("repoints a link made for another host's copy", () => {
+    const other = join(nodeModules, '..', 'other-host', 'clipanion')
+    mkdirSync(other, { recursive: true })
+    symlinkSync(other, join(nodeModules, 'clipanion'), 'junction')
+    linkHostDependencies(nodeModules)
+    expect(realpathSync(join(nodeModules, 'clipanion'))).not.toBe(realpathSync(other))
   })
 
   it('does nothing when the plugins node_modules does not exist', () => {
