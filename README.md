@@ -29,23 +29,33 @@ path for agents that need to work with macOS applications repeatedly:
 npm install -g @macts/cli
 ```
 
-### 2. Start the local API server
+### 2. Install an app and start the local API server
+
+The server only serves apps whose server package is installed, so install the Calendar app first
+(without this step SDK calls to the app fail with a `TransportError`):
+
+```bash
+macts mcp install calendar
+```
 
 ```bash
 macts service install   # install as a background service (auto-starts on login)
 macts service status    # verify it is running
 ```
 
-Or start it directly for the current session:
+Or start it directly for the current session. This keeps running, so use a second terminal for the
+steps below:
 
 ```bash
-macts --serve            # start on the default port (8372)
-macts --serve --port 9000  # start on a custom port
+macts --serve              # start on the default port (8372)
+# or, instead, on a custom port:
+macts --serve --port 9000
 ```
 
-This starts a local HTTP server at `http://localhost:8372` that routes calls to macOS applications.
-It serves every app whose server package is installed (`macts mcp install calendar`), and lists at
-startup any installed app it cannot serve.
+The server listens at `http://localhost:8372` by default and routes calls to macOS applications.
+It serves every app whose server package is installed, and lists at startup any installed app it
+cannot serve. If you used `--port`, pass the matching `baseUrl` (for example
+`baseUrl: 'http://localhost:9000'`) to the SDK client below.
 
 ### 3. Create a scoped API key
 
@@ -59,7 +69,11 @@ macts api-key create --name "assistant" \
 macts api-key create --name "scheduler" --permission "calendar:*:*"
 ```
 
-Save the generated token — you need it to authenticate SDK requests.
+Save the generated token and export it so the SDK example below can read it:
+
+```bash
+export MACTS_API_KEY=<the generated token>
+```
 
 ### 4. Use the SDK or MCP tools
 
@@ -68,6 +82,8 @@ Save the generated token — you need it to authenticate SDK requests.
 ```bash
 npm install @macts/calendar
 ```
+
+Save the example as an ES module (for example `quickstart.mts`), since it uses top-level `await`.
 
 ```typescript
 import { CalendarClient } from '@macts/calendar'
@@ -80,8 +96,12 @@ const client = new CalendarClient({
 const calendars = await client.calendars.list()
 console.log(calendars.items)
 
-// Create an event
+// Create an event. A calendar has no separate id field: its `name` is its identifier,
+// so pass the calendar's name as `calendarId`.
+const calendarId = calendars.items.find((calendar) => calendar.writable)?.name
+if (!calendarId) throw new Error('No writable calendar found')
 const event = await client.events.create({
+  calendarId,
   summary: 'Team Meeting',
   startDate: new Date('2026-02-17T10:00:00'),
   endDate: new Date('2026-02-17T11:00:00'),
