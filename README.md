@@ -158,8 +158,10 @@ If macts does not yet expose the operation the agent needs, the app manifest can
 new SDK/CLI/MCP binding generated. Filing an issue or contributing a manifest entry is the
 structured path to grow the available toolset.
 
-> **Roadmap:** future releases will add `macts capabilities list/inspect` for programmatic
-> discovery, and agent-assisted manifest expansion so agents can propose new capabilities directly.
+To see what is available, run `macts capabilities search <term>` and `macts capabilities inspect <capability>`.
+These work from an npm install as well as from a checkout.
+
+> **Roadmap:** agent-assisted manifest expansion, so agents can propose new capabilities directly.
 
 ## Supported Applications
 

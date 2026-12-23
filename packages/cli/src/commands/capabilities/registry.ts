@@ -29,9 +29,12 @@ export function manifestsDirCandidates(explicit?: string): string[] {
   // os.homedir() is more robust than process.env['HOME']: it never returns an
   // empty string and works correctly when HOME is unset (e.g. some CI envs).
   candidates.push(path.join(os.homedir(), '.macts', 'manifests'))
-  // 3. Relative to the built CLI (packages/cli/dist/...).
-  candidates.push(path.resolve(import.meta.dirname, '../../../../manifests'))
-  // 4. Relative to source (packages/cli/src/commands/capabilities/...).
+  // 3. Manifests bundled into the published package (dist/manifests), which is
+  // what an npm install has. Every built chunk lives directly in dist/.
+  candidates.push(path.resolve(import.meta.dirname, 'manifests'))
+  // 4. Relative to the built CLI inside the repo (packages/cli/dist/...).
+  candidates.push(path.resolve(import.meta.dirname, '../../../manifests'))
+  // 5. Relative to source (packages/cli/src/commands/capabilities/...).
   candidates.push(path.resolve(import.meta.dirname, '../../../../../manifests'))
   return candidates
 }

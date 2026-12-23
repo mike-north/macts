@@ -34,4 +34,13 @@ describe('manifestsDirCandidates', () => {
     expect(candidates[0]).toContain('manifests')
     expect(candidates[0]).toMatch(/^\//) // always absolute
   })
+
+  it('includes the manifests bundled next to the built CLI (dist/manifests)', () => {
+    const candidates = manifestsDirCandidates()
+    expect(
+      candidates.some(
+        (c) => c.endsWith('/manifests') && c.includes('/src/commands/capabilities/manifests')
+      )
+    ).toBe(true)
+  })
 })
