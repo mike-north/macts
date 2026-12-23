@@ -13,6 +13,7 @@
     "lint": "nx run-many -t lint && pnpm check:syncpack",
     "check:syncpack": "syncpack lint",
     "test": "nx run-many -t test",
+    "test:macos": "MACTS_TEST_PLATFORM=macos nx run-many -t test --projects @macts/core,@macts/runtime,@macts/sdk",
     "test:types": "nx run-many -t test:types",
     "typecheck": "nx run-many -t typecheck",
     "verify:project": "nx run-many -t build lint typecheck test --projects",

@@ -69,7 +69,7 @@ try {
     "import type { LocalClientOptions } from '@macts/sdk/local';\ntype LocalCheck = LocalClientOptions;"
   )
   imports.push(
-    "import type { GeneratorOptions } from '@macts/core/generator';\ntype GeneratorCheck = GeneratorOptions;"
+    "import type { HttpClientGeneratorOptions } from '@macts/core/generator';\ntype GeneratorCheck = HttpClientGeneratorOptions;"
   )
   await writeFile(path.join(temp, 'consumer.ts'), imports.join('\n') + '\n')
   let failed = false
