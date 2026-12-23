@@ -149,7 +149,8 @@ export class ApiKeyCreateCommand extends Command {
         this.context.stderr.write(
           formatter.formatError(
             `${typos.join('\n')}\nA permission no route requires would never authorize anything. ` +
-              'Use the intended permission, or upgrade macts if a newer app version added it.'
+              'Use the intended permission. If a newer app version added it, upgrade macts, or pass ' +
+              "that app's current manifest with --manifest."
           ) + '\n'
         )
         return 1
@@ -301,7 +302,10 @@ function unknownPermissionWarnings(
     ) {
       return []
     }
-    const suggestions = suggestPermissions(permission, known)
+    const suggestions = suggestPermissions(
+      permission,
+      known.filter((k) => !k.includes('*'))
+    )
     const hint =
       suggestions.length > 0 ? ` Closest: ${suggestions.map((s) => `"${s}"`).join(', ')}.` : ''
     if (declaredInPermissionsMap.includes(permission)) {
