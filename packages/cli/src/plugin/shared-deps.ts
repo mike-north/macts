@@ -23,7 +23,7 @@ import {
   unlinkSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SHARED_PACKAGES = ['clipanion', 'typanion', '@macts/cli'] as const
@@ -94,6 +94,20 @@ function isCurrentOrForeign(target: string, hostDir: string): boolean {
 }
 
 /**
+ * Whether `dir` is `root` itself or a real directory beneath it, with no link
+ * on the way that leads outside.
+ */
+function isContained(dir: string, root: string): boolean {
+  try {
+    const realRoot = realpathSync(root)
+    const realDir = realpathSync(dir)
+    return realDir === realRoot || realDir.startsWith(realRoot + sep)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Link the host's `clipanion` and `typanion` into a plugins `node_modules`
  * directory, replacing a link to another host's copy or a dangling link. A
  * copy the plugins tree provides itself is left alone.
@@ -106,6 +120,8 @@ function isCurrentOrForeign(target: string, hostDir: string): boolean {
  */
 export function linkHostDependencies(pluginsNodeModules: string): void {
   if (!existsSync(pluginsNodeModules)) return
+  // A `node_modules` that is itself a link may lead into another project.
+  if (lstatSafe(pluginsNodeModules)?.isSymbolicLink()) return
   for (const name of SHARED_PACKAGES) {
     const target = join(pluginsNodeModules, name)
     // typanion is a peer of clipanion, so it may only resolve from there.
@@ -117,6 +133,9 @@ export function linkHostDependencies(pluginsNodeModules: string): void {
     if (isCurrentOrForeign(target, hostDir)) continue
     try {
       mkdirSync(dirname(target), { recursive: true })
+      // Never write through a symlinked or junctioned parent (for example a
+      // `node_modules` or `@macts` that points into another project).
+      if (!isContained(dirname(target), pluginsNodeModules)) continue
       // A link this module made for another host (or a dangling one) is
       // replaced so the running host's copy is the one plugins resolve.
       if (lstatSafe(target)?.isSymbolicLink()) unlinkSync(target)

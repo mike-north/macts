@@ -55,6 +55,23 @@ describe('linkHostDependencies', () => {
     expect(realpathSync(join(nodeModules, 'clipanion'))).not.toBe(realpathSync(other))
   })
 
+  it('does not write through a symlinked node_modules', () => {
+    const elsewhere = join(nodeModules, '..', 'elsewhere')
+    mkdirSync(elsewhere)
+    const linked = join(nodeModules, '..', 'linked_modules')
+    symlinkSync(elsewhere, linked, 'dir')
+    linkHostDependencies(linked)
+    expect(existsSync(join(elsewhere, 'clipanion'))).toBe(false)
+  })
+
+  it('does not write through a symlinked @macts scope', () => {
+    const elsewhere = join(nodeModules, '..', 'elsewhere')
+    mkdirSync(elsewhere)
+    symlinkSync(elsewhere, join(nodeModules, '@macts'), 'dir')
+    linkHostDependencies(nodeModules)
+    expect(existsSync(join(elsewhere, 'cli'))).toBe(false)
+  })
+
   it('does nothing when the plugins node_modules does not exist', () => {
     const missing = join(nodeModules, 'nope')
     linkHostDependencies(missing)

@@ -37,8 +37,11 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   if (pluginsPath) linkHostDependencies(pluginsPath)
 
   // Try to use cached plugin list (fast path)
+  // A cache that lists fewer packages than are installed was written while a
+  // plugin failed to load; rediscover so a repaired plugin is not hidden.
   const cached = readPluginCache()
-  if (cached) {
+  const cachedNames = new Set(cached?.map((entry) => entry.packageName))
+  if (cached && findInstalledPluginPackages().every((name) => cachedNames.has(name))) {
     // Load plugins from cache
     for (const entry of cached) {
       const result = await loadPlugin(entry.packageName)
@@ -74,8 +77,9 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
     }
   }
 
-  // Update cache for next time
-  if (cacheEntries.length > 0) {
+  // Update cache for next time, but never from a partial result: a plugin that
+  // failed to load must be retried on the next start, not hidden by the cache.
+  if (cacheEntries.length > 0 && errors.length === 0) {
     writePluginCache(cacheEntries)
   }
 

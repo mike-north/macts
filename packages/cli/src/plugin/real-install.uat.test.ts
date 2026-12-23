@@ -60,6 +60,7 @@ const CLI_BIN_PATH = join(REPO_ROOT, 'packages', 'cli', 'dist', 'bin.js')
 
 const GOOD_PACKAGE_NAME = '@macts/uat-good'
 const BROKEN_PACKAGE_NAME = '@macts/uat-broken'
+const PEER_PACKAGE_NAME = '@macts/uat-peer'
 
 /**
  * Write a minimal, real npm package to disk matching the exact `exports`
@@ -72,6 +73,7 @@ function writeFixturePackage(
   options: {
     name: string
     dependencies?: Record<string, string>
+    peerDependencies?: Record<string, string>
     cliEntrySource: string
   }
 ): void {
@@ -87,6 +89,14 @@ function writeFixturePackage(
       './cli': { types: './dist/cli.d.ts', import: './dist/cli/index.js' },
     },
     ...(options.dependencies ? { dependencies: options.dependencies } : {}),
+    ...(options.peerDependencies
+      ? {
+          peerDependencies: options.peerDependencies,
+          peerDependenciesMeta: Object.fromEntries(
+            Object.keys(options.peerDependencies).map((name) => [name, { optional: true }])
+          ),
+        }
+      : {}),
   }
 
   writeFileSync(join(sourceDir, 'package.json'), JSON.stringify(packageJson, null, 2))
@@ -161,6 +171,7 @@ describe.skipIf(!runUat)('CLI plugin loading — real install UAT', () => {
   let scratchDir: string
   let goodTarball: string
   let brokenTarball: string
+  let peerTarball: string
 
   beforeAll(() => {
     if (!existsSync(CLI_BIN_PATH)) {
@@ -226,6 +237,39 @@ export const plugin = { name: 'uat-broken', description: 'broken', commands: [] 
 `,
     })
     brokenTarball = packFixture(brokenSourceDir, destDir)
+
+    // A plugin shaped like the published app packages: clipanion, typanion
+    // and @macts/cli are optional peers, so `npm install` does not fetch them.
+    const peerSourceDir = join(scratchDir, 'uat-peer')
+    writeFixturePackage(peerSourceDir, {
+      name: PEER_PACKAGE_NAME,
+      peerDependencies: { clipanion: '*', typanion: '*', '@macts/cli': '*' },
+      cliEntrySource: `
+import { Command, Option } from 'clipanion'
+import * as t from 'typanion'
+import '@macts/cli'
+
+export class SwitchViewCommand extends Command {
+  static paths = [['uat-peer', 'switch-view']]
+  static usage = Command.Usage({ description: 'Switch the view (UAT fixture)' })
+  to = Option.String('--to', {
+    required: true,
+    validator: t.isEnum(['dayView', 'weekView', 'monthView']),
+  })
+  async execute() {
+    this.context.stdout.write(\`switched to \${this.to}\\n\`)
+    return 0
+  }
+}
+
+export const plugin = {
+  name: 'uat-peer',
+  description: 'UAT fixture plugin (optional peers)',
+  commands: [SwitchViewCommand],
+}
+`,
+    })
+    peerTarball = packFixture(peerSourceDir, destDir)
   }, 120_000)
 
   afterAll(() => {
@@ -305,6 +349,37 @@ export const plugin = { name: 'uat-broken', description: 'broken', commands: [] 
       rmSync(mactsHome, { recursive: true, force: true })
     }
   }, 60_000)
+
+  it('loads a plugin whose clipanion, typanion and @macts/cli are optional peers, without warnings', () => {
+    const mactsHome = createMactsHome()
+    try {
+      installIntoPlugins(mactsHome, peerTarball)
+
+      const help = runMacts(['--help'], mactsHome)
+      expect(help.status).toBe(0)
+      expect(help.stderr).toBe('')
+      expect(help.stdout).toContain('uat-peer switch-view')
+
+      // The plugin's option reaches the host parser and its validator runs.
+      const valid = runMacts(['uat-peer', 'switch-view', '--to', 'dayView'], mactsHome)
+      expect(valid.status).toBe(0)
+      expect(valid.stdout).toContain('switched to dayView')
+      expect(valid.stderr).toBe('')
+
+      const invalid = runMacts(['uat-peer', 'switch-view', '--to', 'bogus'], mactsHome)
+      expect(invalid.status).not.toBe(0)
+      expect(`${invalid.stdout}${invalid.stderr}`).toContain('bogus')
+
+      // A second install into the same directory keeps working.
+      // (npm may prune the links in between; they are recreated at startup.)
+      installIntoPlugins(mactsHome, peerTarball)
+      const again = runMacts(['uat-peer', 'switch-view', '--to', 'weekView'], mactsHome)
+      expect(again.status).toBe(0)
+      expect(again.stderr).toBe('')
+    } finally {
+      rmSync(mactsHome, { recursive: true, force: true })
+    }
+  }, 120_000)
 
   // TODO(#117): un-skip once the CLI plugin ABI stops relying on clipanion
   // class identity across install trees. This test is the acceptance
