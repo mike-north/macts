@@ -17,7 +17,6 @@ import type { AppManifest } from '../manifest/index.js'
 import { generateCapabilitiesModule } from './capabilities/index.js'
 import { generateCliPlugin } from './cli/index.js'
 import { generateClientPackage } from './client/index.js'
-import { generateSdk } from './generate.js'
 import { generateConsolidatedPackages } from './orchestrate.js'
 import { generateHttpClientSdk } from './sdk/index.js'
 import { generateServerPackage } from './server/index.js'
@@ -97,7 +96,6 @@ const RESOURCE_COMMAND_REFUSAL =
 
 /** Every generator entry point, each returning the files it built and its errors. */
 const ENTRY_POINTS: [string, (m: AppManifest) => { files: unknown[]; errors: string[] }][] = [
-  ['generateSdk', (m) => generateSdk(m, { outDir: 'out', packageName: '@macts/widgets' })],
   ['generateHttpClientSdk', (m) => generateHttpClientSdk(m, { packageName: '@macts/widgets' })],
   [
     'generateCliPlugin',
