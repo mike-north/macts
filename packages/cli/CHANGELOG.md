@@ -1,5 +1,20 @@
 # @macts/cli
 
+## 0.7.0
+
+### Patch Changes
+
+- 86c37f0: After `macts mcp install <app>`, commands no longer print "Failed to load plugin" warnings. Support packages such as `@macts/contracts`, `@macts/runtime` and `@macts/sdk` are no longer treated as CLI plugins, and installed plugins now share the CLI's own `clipanion` and `typanion` instead of failing to find them.
+- d5bc8a7: `macts api-key create` now rejects a permission that is one or two edits from a real permission of a known app, such as `calendar:evnts:list`, and names the one you probably meant. It uses the app manifests that ship with the CLI, so the check works on a plain npm install. Permissions further from anything known are still accepted with a warning, and a permission for an app with no manifest gets a warning that it cannot be checked. `suggestPermissions` takes an optional `maxDistance`.
+- ac1c98c: Ship the app manifests inside the published CLI so `macts capabilities search`, `macts capabilities inspect` and the MCP capability-discovery tool work on a plain npm install, not only from a repository checkout.
+- Updated dependencies [d5bc8a7]
+- Updated dependencies [cdfc048]
+  - @macts/core@0.7.0
+  - @macts/api@0.7.0
+  - @macts/mcp@0.7.0
+  - @macts/runtime@0.7.0
+  - @macts/contracts@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

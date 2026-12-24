@@ -1,5 +1,11 @@
 # @macts/screen-sharing
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/contracts@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

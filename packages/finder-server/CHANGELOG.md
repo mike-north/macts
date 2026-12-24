@@ -1,5 +1,11 @@
 # @macts/finder-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/finder@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

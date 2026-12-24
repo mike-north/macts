@@ -1,5 +1,11 @@
 # @macts/microsoft-word-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/microsoft-word@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

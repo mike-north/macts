@@ -1,5 +1,11 @@
 # @macts/omnigraffle-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/omnigraffle@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

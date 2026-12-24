@@ -1,5 +1,11 @@
 # @macts/textedit-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/textedit@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

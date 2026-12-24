@@ -1,5 +1,11 @@
 # @macts/bluetooth-file-exchange-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/bluetooth-file-exchange@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
