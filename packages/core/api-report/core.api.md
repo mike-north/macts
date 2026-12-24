@@ -4151,7 +4151,7 @@ export interface StaticApprovalProviderOptions {
 export function strictestPolicyDecision(a: PolicyDecision, b: PolicyDecision): PolicyDecision;
 
 // @public
-export function suggestPermissions(requested: string, known: readonly string[]): string[];
+export function suggestPermissions(requested: string, known: readonly string[], maxDistance?: number): string[];
 
 // @public (undocumented)
 export type Suite = z.infer<typeof SuiteSchema>;

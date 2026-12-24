@@ -1525,7 +1525,7 @@ Ties return `a`<!-- -->, which callers rely on to attribute an unchanged decisio
 </td></tr>
 <tr><td>
 
-[suggestPermissions(requested, known)](./core.suggestpermissions.md)
+[suggestPermissions(requested, known, maxDistance)](./core.suggestpermissions.md)
 
 </td><td>
 
