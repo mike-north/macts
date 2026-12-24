@@ -8,6 +8,8 @@ import type {
 } from './types.js'
 import { readPluginCache, writePluginCache, type CachedPlugin } from './cache.js'
 import { findInstalledPluginPackages, getPluginResolutionPath } from './manager.js'
+import { INFRASTRUCTURE_PACKAGES } from './infrastructure.js'
+import { linkHostDependencies } from './shared-deps.js'
 import { isRecord, resolvePackageExport, type PackageExportResolution } from './package-exports.js'
 
 /**
@@ -15,11 +17,6 @@ import { isRecord, resolvePackageExport, type PackageExportResolution } from './
  * Plugins must be scoped under @macts/* (excluding infrastructure packages and server packages).
  */
 const PLUGIN_PACKAGE_PATTERN = /^@macts\/([a-z0-9-]+)$/
-
-/**
- * Infrastructure packages that are not CLI plugins.
- */
-const INFRASTRUCTURE_PACKAGES = new Set(['core', 'api', 'cli', 'mcp'])
 
 /**
  * Discover and load all available CLI plugins.
@@ -34,12 +31,21 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   const plugins: CliPlugin[] = []
   const errors: PluginLoadError[] = []
 
+  // Plugins import clipanion/typanion, which are optional peers and so are
+  // not installed alongside them; share the host's copies.
+  const pluginsPath = getPluginResolutionPath()
+  if (pluginsPath) linkHostDependencies(pluginsPath)
+
   // Try to use cached plugin list (fast path)
+  // A cache that lists fewer packages than are installed was written while a
+  // plugin failed to load; rediscover so a repaired plugin is not hidden.
   const cached = readPluginCache()
-  if (cached) {
+  const installedPackages = findInstalledPluginPackages()
+  const cachedNames = new Set(cached?.map((entry) => entry.packageName))
+  if (cached && installedPackages.every((name) => cachedNames.has(name))) {
     // Load plugins from cache
     for (const entry of cached) {
-      const result = await loadPlugin(entry.packageName)
+      const result = await loadPreparedPlugin(entry.packageName)
       if (result.success) {
         plugins.push(result.plugin)
       } else {
@@ -54,12 +60,12 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
   }
 
   // Cache miss - scan plugins directory (slow path)
-  const packageNames = findInstalledPluginPackages()
+  const packageNames = installedPackages
 
   const cacheEntries: CachedPlugin[] = []
 
   for (const packageName of packageNames) {
-    const result = await loadPlugin(packageName)
+    const result = await loadPreparedPlugin(packageName)
     if (result.success) {
       plugins.push(result.plugin)
       cacheEntries.push({
@@ -72,8 +78,9 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
     }
   }
 
-  // Update cache for next time
-  if (cacheEntries.length > 0) {
+  // Update cache for next time, but never from a partial result: a plugin that
+  // failed to load must be retried on the next start, not hidden by the cache.
+  if (cacheEntries.length > 0 && errors.length === 0) {
     writePluginCache(cacheEntries)
   }
 
@@ -90,6 +97,16 @@ export async function discoverPlugins(): Promise<PluginDiscoveryResult> {
  * @public
  */
 export async function loadPlugin(packageName: string): Promise<LoadPluginResult> {
+  const pluginsPath = getPluginResolutionPath()
+  if (pluginsPath) linkHostDependencies(pluginsPath)
+  return loadPreparedPlugin(packageName)
+}
+
+/**
+ * Load a plugin whose shared dependencies have already been prepared, so a
+ * discovery pass prepares the plugins directory once rather than per plugin.
+ */
+async function loadPreparedPlugin(packageName: string): Promise<LoadPluginResult> {
   // Validate package name
   const match = PLUGIN_PACKAGE_PATTERN.exec(packageName)
   const name = match?.[1]
