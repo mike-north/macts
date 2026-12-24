@@ -1,5 +1,14 @@
 # @macts/runtime
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [d5bc8a7]
+- Updated dependencies [cdfc048]
+  - @macts/core@0.7.0
+  - @macts/contracts@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

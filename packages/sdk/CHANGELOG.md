@@ -1,5 +1,16 @@
 # @macts/sdk
 
+## 0.7.0
+
+### Patch Changes
+
+- aa87edc: `packages/sdk/AUTHORING.md` reads list results through `Page.items`. The quick start now checks the reminders listing before it creates anything, and the worked example follows `nextCursor` to find the list named "Reminders", keeping the first list as the fallback.
+- Updated dependencies [d5bc8a7]
+- Updated dependencies [cdfc048]
+  - @macts/core@0.7.0
+  - @macts/runtime@0.7.0
+  - @macts/contracts@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

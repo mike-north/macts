@@ -1,5 +1,11 @@
 # @macts/calendar-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/calendar@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

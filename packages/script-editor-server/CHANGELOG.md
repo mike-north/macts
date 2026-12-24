@@ -1,5 +1,11 @@
 # @macts/script-editor-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/script-editor@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

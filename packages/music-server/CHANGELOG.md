@@ -1,5 +1,11 @@
 # @macts/music-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/music@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

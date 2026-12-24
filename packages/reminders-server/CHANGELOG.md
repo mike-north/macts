@@ -1,5 +1,11 @@
 # @macts/reminders-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/reminders@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

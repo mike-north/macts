@@ -1,5 +1,11 @@
 # @macts/tv-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/tv@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

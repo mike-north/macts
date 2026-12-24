@@ -1,5 +1,11 @@
 # @macts/safari-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/safari@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

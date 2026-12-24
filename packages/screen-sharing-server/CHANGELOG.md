@@ -1,5 +1,11 @@
 # @macts/screen-sharing-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/screen-sharing@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

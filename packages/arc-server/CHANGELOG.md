@@ -1,5 +1,11 @@
 # @macts/arc-server
 
+## 0.7.0
+
+### Patch Changes
+
+- @macts/arc@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
